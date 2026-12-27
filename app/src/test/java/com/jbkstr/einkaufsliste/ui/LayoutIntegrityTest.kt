@@ -1,0 +1,221 @@
+package com.jbkstr.einkaufsliste.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.jbkstr.einkaufsliste.data.local.AppDatabase
+import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
+import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.about.AboutScreen
+import com.jbkstr.einkaufsliste.ui.catalog.AddItemsScreen
+import com.jbkstr.einkaufsliste.ui.detail.ListDetailScreen
+import com.jbkstr.einkaufsliste.ui.overview.ListsOverviewScreen
+import com.jbkstr.einkaufsliste.ui.settings.SettingsScreen
+import com.jbkstr.einkaufsliste.ui.theme.EinkaufslisteTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Automatisierte Compose-Layout- und UI-Integritätstests für alle zentralen Screens von Täschchen.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class LayoutIntegrityTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var db: AppDatabase
+    private lateinit var repository: ShoppingRepository
+
+    @Before
+    fun setup() {
+        db = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java
+        )
+            .allowMainThreadQueries()
+            .build()
+        repository = ShoppingRepository(db.shoppingDao())
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun overviewScreenHasNoBloatAndRendersCoreActions() {
+        runBlocking {
+            val id = repository.createList("Wocheneinkauf")
+            repository.addOrIncrementItemInList(id, "Bananen")
+            repository.addOrIncrementItemInList(id, "Hafermilch")
+            val first = repository.observeItemsForList(id).first().first()
+            repository.setItemChecked(first, true)
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListsOverviewScreen(
+                    repository = repository,
+                    onOpenList = {},
+                    onOpenSettings = {},
+                    onOpenAbout = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Listen").assertIsDisplayed()
+        composeRule.onNodeWithText("Wocheneinkauf").assertIsDisplayed()
+        composeRule.onNodeWithText("1/2").assertIsDisplayed()
+        composeRule.onNodeWithText("Neue Liste").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Über Täschchen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Einstellungen").assertIsDisplayed()
+
+        // Anti-Bloat: Keine Prospekte, Assistent oder Profil-Tabs
+        composeRule.onNodeWithText("Prospekte").assertDoesNotExist()
+        composeRule.onNodeWithText("Assistent").assertDoesNotExist()
+        composeRule.onNodeWithText("Profil").assertDoesNotExist()
+    }
+
+    @Test
+    fun listDetailScreenShowsPriceSummaryAndWeightToggleInEditSheet() {
+        val listId = runBlocking {
+            val id = repository.createList("Kaufland")
+            repository.addOrIncrementItemInList(
+                listId = id,
+                name = "Bananen",
+                unitPrice = 2.00,
+                discountPercent = 20.0,
+                isByWeight = false
+            )
+            repository.addOrIncrementItemInList(
+                listId = id,
+                name = "Flaschenpfand",
+                unitPrice = -1.00,
+                discountPercent = 0.0,
+                isByWeight = false
+            )
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        // Dauerhaft sichtbare Preisübersicht
+        composeRule.onNodeWithText("Nicht markiert").assertIsDisplayed()
+        composeRule.onNodeWithText("Markiert").assertIsDisplayed()
+        composeRule.onNodeWithText("Gesamt").assertIsDisplayed()
+
+        // Artikel + Rabatt + negativer Preis
+        composeRule.onNodeWithText("Bananen").assertIsDisplayed()
+        composeRule.onNodeWithText("Rabatt -20%").assertIsDisplayed()
+        composeRule.onNodeWithText("Flaschenpfand").assertIsDisplayed()
+
+        // Bearbeiten-Sheet öffnen & Menge -> kg Umschaltung prüfen
+        composeRule.onNodeWithText("Bananen").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Einzelpreis (€)").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Weniger").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Mehr").assertIsDisplayed()
+        // Keine Rabatt-Presets mehr vorhanden
+        composeRule.onNodeWithText("Kein Rabatt").assertDoesNotExist()
+
+        // Auf kg umschalten: Preis-Label ändert sich & -/+ verschwinden
+        composeRule.onNodeWithText("kg").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("KG-Preis (€/kg)").assertIsDisplayed()
+        composeRule.onNodeWithText("Gewicht (kg)").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Weniger").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Mehr").assertDoesNotExist()
+    }
+
+    @Test
+    fun addItemsScreenShowsOnlyFrequentAndRecentWithStepper() {
+        val listId = runBlocking {
+            val id = repository.createList("Lidl")
+            repository.addOrIncrementItemInList(id, "Gurke", unitPrice = 0.99)
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                AddItemsScreen(
+                    listId = listId,
+                    repository = repository,
+                    onDone = {}
+                )
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Häufig").assertIsDisplayed()
+        composeRule.onNodeWithText("Aktuell").assertIsDisplayed()
+        composeRule.onNodeWithText("Katalog").assertDoesNotExist()
+        composeRule.onNodeWithText("Fertig").assertIsDisplayed()
+
+        // Stepper für vorhandenen Artikel sichtbar
+        composeRule.onNodeWithText("Gurke").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Anzahl verringern").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Anzahl erhöhen").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreenRendersAppearanceOptions() {
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.SYSTEM) {
+                SettingsScreen(
+                    themeMode = ThemeMode.SYSTEM,
+                    onChangeThemeMode = {},
+                    onBack = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Einstellungen").assertIsDisplayed()
+        composeRule.onNodeWithText("Darstellung").assertIsDisplayed()
+        composeRule.onNodeWithText("Systemstandard").assertIsDisplayed()
+        composeRule.onNodeWithText("Hell").assertIsDisplayed()
+        composeRule.onNodeWithText("Dunkel").assertIsDisplayed()
+    }
+
+    @Test
+    fun aboutScreenRendersDescriptionAndLegalLinks() {
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                AboutScreen(onBack = {})
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Über Täschchen").assertIsDisplayed()
+        composeRule.onNodeWithText("Datenschutzerklärung").assertIsDisplayed()
+        composeRule.onNodeWithText("Nutzungsbedingungen").assertIsDisplayed()
+    }
+}

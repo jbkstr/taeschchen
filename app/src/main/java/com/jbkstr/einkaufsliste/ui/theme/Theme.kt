@@ -15,7 +15,7 @@ import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
  * Ruhige, neutrale Hintergründe (warmes Papierweiß / warmes Steingrau)
  * kombiniert mit zwei sanften Akzenten: Moosgrün (Primary) & Terrakotta (Secondary).
  */
-private val MossClayLightColors = lightColorScheme(
+internal val MossClayLightColors = lightColorScheme(
     primary = Color(0xFF557845),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFDDECD4),
@@ -45,7 +45,7 @@ private val MossClayLightColors = lightColorScheme(
     onErrorContainer = Color(0xFF410E0B)
 )
 
-private val MossClayDarkColors = darkColorScheme(
+internal val MossClayDarkColors = darkColorScheme(
     primary = Color(0xFF91B57D),
     onPrimary = Color(0xFF14220D),
     primaryContainer = Color(0xFF27391E),

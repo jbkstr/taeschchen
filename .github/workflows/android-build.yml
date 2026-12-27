@@ -9,12 +9,15 @@ on:
 
 jobs:
   build:
-    name: Test & Build Debug APK
+    name: Verify, Test, Lint & Build Debug APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Run strict integrity checks
+        run: ./scripts/verify.sh --strict
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -27,8 +30,8 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Run unit tests & build Debug APK
-        run: gradle testDebugUnitTest assembleDebug --stacktrace
+      - name: Run unit, contrast, DB & layout tests + Android Lint + Debug APK
+        run: gradle testDebugUnitTest lintDebug assembleDebug --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4

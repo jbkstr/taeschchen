@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Externe Versions-Update-Hinweise ignorieren, damit CI deterministisch bleibt -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+
+    <!-- Wichtige Integritäts- und Sicherheitsprüfungen als Fehler behandeln -->
+    <issue id="StopShip" severity="error" />
+    <issue id="MissingPermission" severity="error" />
+    <issue id="MissingTranslation" severity="error" />
+    <issue id="UnusedResources" severity="warning" />
+</lint>
