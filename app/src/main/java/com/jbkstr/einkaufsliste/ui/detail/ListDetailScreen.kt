@@ -520,7 +520,7 @@ private fun ShoppingItemRowContent(
                     Text(
                         text = "Rabatt ${PriceCalculator.formatDiscount(item.discountPercent)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (item.isChecked) semantic.checkedText else semantic.positiveAccent
+                        color = if (item.isChecked) semantic.checkedText else semantic.discountAccent
                     )
                 }
             }

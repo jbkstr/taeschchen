@@ -1,5 +1,6 @@
 package com.jbkstr.einkaufsliste
 
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -9,17 +10,20 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -53,34 +57,42 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
-            DisposableEffect(isDark) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT
-                    ) { isDark },
-                    navigationBarStyle = SystemBarStyle.auto(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT
-                    ) { isDark }
-                )
-                onDispose {}
-            }
-
             EinkaufslisteTheme(themeMode = themeMode) {
-                EinkaufslisteNavHost(
-                    app = app,
-                    themeMode = themeMode,
-                    onChangeThemeMode = { mode ->
-                        scope.launch { app.themePreferences.setThemeMode(mode) }
-                    }
-                )
+                val backgroundColor = MaterialTheme.colorScheme.background
+
+                DisposableEffect(isDark, backgroundColor) {
+                    window.setBackgroundDrawable(ColorDrawable(backgroundColor.toArgb()))
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        ) { isDark },
+                        navigationBarStyle = SystemBarStyle.auto(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        ) { isDark }
+                    )
+                    onDispose {}
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = backgroundColor
+                ) {
+                    EinkaufslisteNavHost(
+                        app = app,
+                        themeMode = themeMode,
+                        onChangeThemeMode = { mode ->
+                            scope.launch { app.themePreferences.setThemeMode(mode) }
+                        }
+                    )
+                }
             }
         }
     }
 }
 
-private val SmoothDecelerate = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+private val GentleEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1.0f)
 
 @Composable
 private fun EinkaufslisteNavHost(
@@ -93,41 +105,34 @@ private fun EinkaufslisteNavHost(
     NavHost(
         navController = navController,
         startDestination = "overview",
+        modifier = Modifier.fillMaxSize(),
         enterTransition = {
-            slideInHorizontally(
-                animationSpec = tween(340, easing = SmoothDecelerate),
-                initialOffsetX = { fullWidth -> fullWidth / 4 }
-            ) + fadeIn(tween(260)) + scaleIn(
-                animationSpec = tween(340, easing = SmoothDecelerate),
-                initialScale = 0.96f
-            )
+            fadeIn(animationSpec = tween(480, easing = GentleEasing)) +
+                slideInHorizontally(
+                    animationSpec = tween(520, easing = GentleEasing),
+                    initialOffsetX = { fullWidth -> fullWidth / 10 }
+                )
         },
         exitTransition = {
-            slideOutHorizontally(
-                animationSpec = tween(340, easing = SmoothDecelerate),
-                targetOffsetX = { fullWidth -> -fullWidth / 7 }
-            ) + fadeOut(tween(220)) + scaleOut(
-                animationSpec = tween(340, easing = SmoothDecelerate),
-                targetScale = 0.96f
-            )
+            fadeOut(animationSpec = tween(420, easing = GentleEasing)) +
+                slideOutHorizontally(
+                    animationSpec = tween(520, easing = GentleEasing),
+                    targetOffsetX = { fullWidth -> -fullWidth / 14 }
+                )
         },
         popEnterTransition = {
-            slideInHorizontally(
-                animationSpec = tween(320, easing = SmoothDecelerate),
-                initialOffsetX = { fullWidth -> -fullWidth / 7 }
-            ) + fadeIn(tween(240)) + scaleIn(
-                animationSpec = tween(320, easing = SmoothDecelerate),
-                initialScale = 0.96f
-            )
+            fadeIn(animationSpec = tween(480, easing = GentleEasing)) +
+                slideInHorizontally(
+                    animationSpec = tween(520, easing = GentleEasing),
+                    initialOffsetX = { fullWidth -> -fullWidth / 14 }
+                )
         },
         popExitTransition = {
-            slideOutHorizontally(
-                animationSpec = tween(320, easing = SmoothDecelerate),
-                targetOffsetX = { fullWidth -> fullWidth / 4 }
-            ) + fadeOut(tween(200)) + scaleOut(
-                animationSpec = tween(320, easing = SmoothDecelerate),
-                targetScale = 0.96f
-            )
+            fadeOut(animationSpec = tween(420, easing = GentleEasing)) +
+                slideOutHorizontally(
+                    animationSpec = tween(520, easing = GentleEasing),
+                    targetOffsetX = { fullWidth -> fullWidth / 10 }
+                )
         }
     ) {
         composable("overview") {
@@ -158,16 +163,18 @@ private fun EinkaufslisteNavHost(
             route = "addItems/{listId}",
             arguments = listOf(navArgument("listId") { type = NavType.LongType }),
             enterTransition = {
-                slideInVertically(
-                    animationSpec = tween(340, easing = SmoothDecelerate),
-                    initialOffsetY = { fullHeight -> fullHeight / 5 }
-                ) + fadeIn(tween(240))
+                fadeIn(animationSpec = tween(460, easing = GentleEasing)) +
+                    slideInVertically(
+                        animationSpec = tween(500, easing = GentleEasing),
+                        initialOffsetY = { fullHeight -> fullHeight / 12 }
+                    )
             },
             popExitTransition = {
-                slideOutVertically(
-                    animationSpec = tween(280, easing = SmoothDecelerate),
-                    targetOffsetY = { fullHeight -> fullHeight / 5 }
-                ) + fadeOut(tween(180))
+                fadeOut(animationSpec = tween(400, easing = GentleEasing)) +
+                    slideOutVertically(
+                        animationSpec = tween(460, easing = GentleEasing),
+                        targetOffsetY = { fullHeight -> fullHeight / 12 }
+                    )
             }
         ) { backStackEntry ->
             val listId = backStackEntry.arguments?.getLong("listId") ?: return@composable

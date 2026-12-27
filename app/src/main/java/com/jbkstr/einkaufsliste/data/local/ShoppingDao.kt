@@ -93,7 +93,7 @@ interface ShoppingDao {
     )
     fun observeCatalogFrequent(): Flow<List<CatalogItemEntity>>
 
-    @Query("SELECT * FROM catalog_items ORDER BY lastUsedAt DESC")
+    @Query("SELECT * FROM catalog_items ORDER BY lastUsedAt DESC, id DESC")
     fun observeCatalogRecent(): Flow<List<CatalogItemEntity>>
 
     @Query("SELECT * FROM catalog_items WHERE normalizedName = :normalizedName LIMIT 1")

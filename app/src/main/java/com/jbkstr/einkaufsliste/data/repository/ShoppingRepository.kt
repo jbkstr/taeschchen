@@ -7,6 +7,7 @@ import com.jbkstr.einkaufsliste.data.local.ShoppingListEntity
 import com.jbkstr.einkaufsliste.data.local.ShoppingListSummary
 import kotlinx.coroutines.flow.Flow
 import java.util.Locale
+import kotlin.math.round
 
 class ShoppingRepository(private val dao: ShoppingDao) {
 
@@ -55,10 +56,14 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         val existingCatalog = dao.findCatalogByNormalizedName(normalized)
 
         if (existingOnList != null) {
-            val step = if (existingOnList.isByWeight) 0.5 else 1.0
+            val nextQty = if (existingOnList.isByWeight) {
+                round((existingOnList.quantity + 0.1) * 10.0) / 10.0
+            } else {
+                existingOnList.quantity + 1.0
+            }
             dao.updateItem(
                 existingOnList.copy(
-                    quantity = existingOnList.quantity + step,
+                    quantity = nextQty,
                     isChecked = false
                 )
             )
@@ -102,13 +107,17 @@ class ShoppingRepository(private val dao: ShoppingDao) {
     }
 
     /**
-     * Verringert die Menge eines Artikels auf der Liste (oder entfernt ihn, wenn Menge <= 1 bzw. <= 0.5 kg).
+     * Verringert die Menge eines Artikels auf der Liste (in 0,1-kg-Schritten bei Gewicht, sonst 1).
+     * Fällt die Menge auf 0 oder darunter, wird der Artikel wieder von der Liste entfernt.
      */
     suspend fun decrementItemInList(listId: Long, name: String) {
         val normalized = normalizeName(name)
         val existing = dao.findItemInListByNormalizedName(listId, normalized) ?: return
-        val step = if (existing.isByWeight) 0.5 else 1.0
-        val nextQty = existing.quantity - step
+        val nextQty = if (existing.isByWeight) {
+            round((existing.quantity - 0.1) * 10.0) / 10.0
+        } else {
+            existing.quantity - 1.0
+        }
         if (nextQty <= 0.001) {
             dao.deleteItem(existing)
         } else {
