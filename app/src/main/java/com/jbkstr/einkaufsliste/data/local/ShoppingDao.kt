@@ -44,13 +44,17 @@ interface ShoppingDao {
     suspend fun deleteListById(listId: Long)
 
     /**
-     * Unmarkierte Artikel stehen immer oben, markierte automatisch ganz unten.
+     * Sortier-Priorität:
+     * 1. Unmarkierte Artikel immer oben, markierte ganz unten.
+     * 2. Unmarkierte mit gelernter Position stehen immer über Artikeln ohne gelernte Position.
+     * 3. Innerhalb der platzierten Artikel zählt die gelernte sortOrder.
+     * 4. Artikel ohne gelernte Position stehen ganz unten bei den unmarkierten nach Erstellungszeit.
      */
     @Query(
         """
         SELECT * FROM shopping_items
         WHERE listId = :listId
-        ORDER BY isChecked ASC, createdAt ASC
+        ORDER BY isChecked ASC, hasPreferredPosition DESC, sortOrder ASC, createdAt ASC
         """
     )
     fun observeItemsForList(listId: Long): Flow<List<ShoppingItemEntity>>
@@ -74,6 +78,9 @@ interface ShoppingDao {
     @Update
     suspend fun updateItem(item: ShoppingItemEntity)
 
+    @Update
+    suspend fun updateItems(items: List<ShoppingItemEntity>)
+
     @Delete
     suspend fun deleteItem(item: ShoppingItemEntity)
 
@@ -82,9 +89,6 @@ interface ShoppingDao {
 
     // --- Lokaler Artikel- & Preiskatalog ---
 
-    /**
-     * Sortiert nach echten Käufen (purchaseCount), danach Nutzungshäufigkeit und Aktualität.
-     */
     @Query(
         """
         SELECT * FROM catalog_items
@@ -96,6 +100,9 @@ interface ShoppingDao {
     @Query("SELECT * FROM catalog_items ORDER BY lastUsedAt DESC, id DESC")
     fun observeCatalogRecent(): Flow<List<CatalogItemEntity>>
 
+    @Query("SELECT * FROM catalog_items WHERE preferredPosition IS NOT NULL ORDER BY preferredPosition ASC, id ASC")
+    suspend fun getAllCatalogItemsWithPosition(): List<CatalogItemEntity>
+
     @Query("SELECT * FROM catalog_items WHERE normalizedName = :normalizedName LIMIT 1")
     suspend fun findCatalogByNormalizedName(normalizedName: String): CatalogItemEntity?
 
@@ -104,6 +111,9 @@ interface ShoppingDao {
 
     @Update
     suspend fun updateCatalogItem(item: CatalogItemEntity)
+
+    @Update
+    suspend fun updateCatalogItems(items: List<CatalogItemEntity>)
 
     @Delete
     suspend fun deleteCatalogItem(item: CatalogItemEntity)

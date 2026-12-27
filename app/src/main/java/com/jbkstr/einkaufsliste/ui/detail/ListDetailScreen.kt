@@ -4,6 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,21 +55,31 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbkstr.einkaufsliste.data.local.PriceCalculator
 import com.jbkstr.einkaufsliste.data.local.PriceSummary
@@ -91,6 +104,26 @@ fun ListDetailScreen(
     val summary = remember(items) { PriceCalculator.calculateSummary(items) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+
+    val uncheckedFromDb = remember(items) { items.filter { !it.isChecked } }
+    val checkedItems = remember(items) { items.filter { it.isChecked } }
+
+    // Lokaler Zustand für flüssiges Drag & Drop der unmarkierten Artikel
+    var localUnchecked by remember { mutableStateOf(uncheckedFromDb) }
+    var draggedItemId by remember { mutableStateOf<Long?>(null) }
+    var draggedOffsetY by remember { mutableFloatStateOf(0f) }
+    val itemHeights = remember { mutableStateMapOf<Long, Int>() }
+
+    LaunchedEffect(uncheckedFromDb) {
+        if (draggedItemId == null) {
+            localUnchecked = uncheckedFromDb
+        }
+    }
+
+    val currentLocalUnchecked by rememberUpdatedState(localUnchecked)
+    val currentUncheckedFromDb by rememberUpdatedState(uncheckedFromDb)
 
     var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
 
@@ -205,6 +238,7 @@ fun ListDetailScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -213,9 +247,150 @@ fun ListDetailScreen(
                     bottom = 112.dp
                 )
             ) {
-                items(items, key = { it.id }) { item ->
+                // Unmarkierte Artikel – per langem Klick verschiebbar
+                items(localUnchecked, key = { it.id }) { item ->
+                    val isDragging = draggedItemId == item.id
+                    val isAnyDragging = draggedItemId != null
+
+                    Box(
+                        modifier = Modifier
+                            .then(if (isDragging) Modifier else Modifier.animateItem())
+                            .zIndex(if (isDragging) 10f else 0f)
+                            .onSizeChanged { itemHeights[item.id] = it.height }
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationY = draggedOffsetY
+                                    scaleX = 1.02f
+                                    scaleY = 1.02f
+                                    shadowElevation = 18f
+                                }
+                            }
+                            .pointerInput(item.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        draggedItemId = item.id
+                                        draggedOffsetY = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        draggedOffsetY += dragAmount.y
+
+                                        val currentList = currentLocalUnchecked
+                                        val currentIdx = currentList.indexOfFirst { it.id == item.id }
+                                        if (currentIdx == -1) return@detectDragGesturesAfterLongPress
+
+                                        // Nach unten tauschen
+                                        if (draggedOffsetY > 0f && currentIdx < currentList.lastIndex) {
+                                            val nextItem = currentList[currentIdx + 1]
+                                            val nextHeight = (itemHeights[nextItem.id] ?: 140).toFloat()
+                                            if (draggedOffsetY > nextHeight * 0.5f) {
+                                                val mutable = currentList.toMutableList()
+                                                mutable[currentIdx] = nextItem
+                                                mutable[currentIdx + 1] = currentList[currentIdx]
+                                                localUnchecked = mutable
+                                                draggedOffsetY -= nextHeight
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        }
+
+                                        // Nach oben tauschen
+                                        if (draggedOffsetY < 0f && currentIdx > 0) {
+                                            val prevItem = currentList[currentIdx - 1]
+                                            val prevHeight = (itemHeights[prevItem.id] ?: 140).toFloat()
+                                            if (draggedOffsetY < -prevHeight * 0.5f) {
+                                                val mutable = currentList.toMutableList()
+                                                mutable[currentIdx] = prevItem
+                                                mutable[currentIdx - 1] = currentList[currentIdx]
+                                                localUnchecked = mutable
+                                                draggedOffsetY += prevHeight
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        }
+
+                                        // Sanftes Mitscrollen am oberen/unteren Rand bei langen Listen
+                                        val layoutInfo = listState.layoutInfo
+                                        val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
+                                        if (itemInfo != null) {
+                                            val draggedCenter = itemInfo.offset + itemInfo.size / 2f + draggedOffsetY
+                                            val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                                            val edgeThreshold = viewportHeight * 0.14f
+                                            when {
+                                                draggedCenter > viewportHeight - edgeThreshold -> {
+                                                    scope.launch { listState.scrollBy(18f) }
+                                                }
+                                                draggedCenter < edgeThreshold -> {
+                                                    scope.launch { listState.scrollBy(-18f) }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        val finalSnapshot = currentLocalUnchecked
+                                        val finalIndex = finalSnapshot.indexOfFirst { it.id == item.id }
+                                        draggedItemId = null
+                                        draggedOffsetY = 0f
+                                        if (finalIndex != -1) {
+                                            scope.launch {
+                                                repository.persistReorderedUncheckedItems(
+                                                    listId = listId,
+                                                    reorderedUnchecked = finalSnapshot,
+                                                    movedIndex = finalIndex
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        draggedItemId = null
+                                        draggedOffsetY = 0f
+                                        localUnchecked = currentUncheckedFromDb
+                                    }
+                                )
+                            }
+                    ) {
+                        SwipeableShoppingItemRow(
+                            item = item,
+                            isDragging = isDragging,
+                            swipeEnabled = !isAnyDragging,
+                            onToggleCheckedByTap = {
+                                scope.launch { repository.toggleItemChecked(item) }
+                            },
+                            onToggleCheckedBySwipe = {
+                                scope.launch {
+                                    val nextChecked = repository.toggleItemChecked(item)
+                                    val msg = if (nextChecked) {
+                                        "„${item.name}“ im Einkaufswagen"
+                                    } else {
+                                        "„${item.name}“ wieder offen"
+                                    }
+                                    showUndoSnackbar(msg) {
+                                        repository.setItemChecked(
+                                            item.copy(isChecked = nextChecked),
+                                            !nextChecked
+                                        )
+                                    }
+                                }
+                            },
+                            onDeleteBySwipe = {
+                                val deletedSnapshot = item
+                                scope.launch {
+                                    repository.deleteItem(deletedSnapshot)
+                                    showUndoSnackbar("„${deletedSnapshot.name}“ gelöscht") {
+                                        repository.restoreItem(deletedSnapshot)
+                                    }
+                                }
+                            },
+                            onClick = { editingItem = item }
+                        )
+                    }
+                }
+
+                // Markierte Artikel (im Einkaufswagen) – automatisch ganz unten
+                items(checkedItems, key = { it.id }) { item ->
                     SwipeableShoppingItemRow(
                         item = item,
+                        isDragging = false,
+                        swipeEnabled = draggedItemId == null,
                         onToggleCheckedByTap = {
                             scope.launch { repository.toggleItemChecked(item) }
                         },
@@ -358,6 +533,8 @@ private fun PriceSummaryColumn(
 @Composable
 private fun SwipeableShoppingItemRow(
     item: ShoppingItemEntity,
+    isDragging: Boolean,
+    swipeEnabled: Boolean,
     onToggleCheckedByTap: () -> Unit,
     onToggleCheckedBySwipe: () -> Unit,
     onDeleteBySwipe: () -> Unit,
@@ -382,6 +559,8 @@ private fun SwipeableShoppingItemRow(
 
     SwipeToDismissBox(
         state = dismissState,
+        enableDismissFromStartToEnd = swipeEnabled,
+        enableDismissFromEndToStart = swipeEnabled,
         modifier = modifier,
         backgroundContent = {
             val direction = dismissState.dismissDirection
@@ -446,6 +625,7 @@ private fun SwipeableShoppingItemRow(
     ) {
         ShoppingItemRowContent(
             item = item,
+            isDragging = isDragging,
             onToggleChecked = onToggleCheckedByTap,
             onClick = onClick
         )
@@ -455,20 +635,41 @@ private fun SwipeableShoppingItemRow(
 @Composable
 private fun ShoppingItemRowContent(
     item: ShoppingItemEntity,
+    isDragging: Boolean,
     onToggleChecked: () -> Unit,
     onClick: () -> Unit
 ) {
     val semantic = LocalSemanticColors.current
     val totalPrice = PriceCalculator.calculateItemTotal(item)
     val amountLabel = PriceCalculator.formatAmountLabel(item.quantity, item.isByWeight)
-    val rowBg = if (item.isChecked) semantic.checkedRowTint else MaterialTheme.colorScheme.background
+    val rowBg by animateColorAsState(
+        targetValue = when {
+            isDragging -> MaterialTheme.colorScheme.surfaceContainerHigh
+            item.isChecked -> semantic.checkedRowTint
+            else -> MaterialTheme.colorScheme.background
+        },
+        label = "rowBg"
+    )
     val textColor = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onBackground
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isDragging) {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(
+                            width = 1.2.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                } else {
+                    Modifier
+                }
+            )
             .background(rowBg)
-            .clickable(onClick = onClick)
+            .clickable(enabled = !isDragging, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
@@ -490,7 +691,7 @@ private fun ShoppingItemRowContent(
                         else MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                         shape = CircleShape
                     )
-                    .clickable(onClick = onToggleChecked),
+                    .clickable(enabled = !isDragging, onClick = onToggleChecked),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.isChecked) {
@@ -555,10 +756,12 @@ private fun ShoppingItemRowContent(
             }
         }
 
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            thickness = 0.6.dp
-        )
+        if (!isDragging) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                thickness = 0.6.dp
+            )
+        }
     }
 }
 

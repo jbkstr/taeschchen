@@ -36,6 +36,8 @@ data class ShoppingItemEntity(
     val discountPercent: Double = 0.0,
     val isChecked: Boolean = false,
     val isByWeight: Boolean = false,
+    val sortOrder: Double = 0.0,
+    val hasPreferredPosition: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -53,6 +55,7 @@ data class CatalogItemEntity(
     val lastIsByWeight: Boolean = false,
     val usageCount: Int = 1,
     val purchaseCount: Int = 0,
+    val preferredPosition: Double? = null,
     val lastUsedAt: Long = System.currentTimeMillis()
 )
 

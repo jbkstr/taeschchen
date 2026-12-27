@@ -1,6 +1,7 @@
 package com.jbkstr.einkaufsliste.data.repository
 
 import com.jbkstr.einkaufsliste.data.local.CatalogItemEntity
+import com.jbkstr.einkaufsliste.data.local.PositionLearner
 import com.jbkstr.einkaufsliste.data.local.ShoppingDao
 import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.local.ShoppingListEntity
@@ -40,6 +41,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
 
     /**
      * Fügt einen Artikel hinzu oder erhöht seine Menge, wenn er bereits auf der Liste steht.
+     * Artikel mit gelernter Position werden automatisch an ihrem Supermarkt-Platz einsortiert;
+     * Artikel ohne gelernte Position landen ganz unten bei den nicht markierten Artikeln.
      */
     suspend fun addOrIncrementItemInList(
         listId: Long,
@@ -84,6 +87,7 @@ class ShoppingRepository(private val dao: ShoppingDao) {
             existingCatalog?.lastDiscountPercent ?: 0.0
         }
         val resolvedWeight = isByWeight ?: existingCatalog?.lastIsByWeight ?: false
+        val learnedPos = existingCatalog?.preferredPosition
 
         dao.insertItem(
             ShoppingItemEntity(
@@ -93,7 +97,9 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                 unitPrice = resolvedPrice,
                 discountPercent = resolvedDiscount.coerceIn(0.0, 100.0),
                 isChecked = false,
-                isByWeight = resolvedWeight
+                isByWeight = resolvedWeight,
+                sortOrder = learnedPos ?: 0.0,
+                hasPreferredPosition = learnedPos != null
             )
         )
         dao.touchList(listId)
@@ -124,6 +130,63 @@ class ShoppingRepository(private val dao: ShoppingDao) {
             dao.updateItem(existing.copy(quantity = nextQty))
         }
         dao.touchList(listId)
+    }
+
+    /**
+     * Speichert eine per Drag & Drop geänderte Reihenfolge der unmarkierten Artikel
+     * und lernt die neuen Positionen dauerhaft für künftige Listen.
+     */
+    suspend fun persistReorderedUncheckedItems(
+        listId: Long,
+        reorderedUnchecked: List<ShoppingItemEntity>,
+        movedIndex: Int
+    ) {
+        if (reorderedUnchecked.isEmpty() || movedIndex !in reorderedUnchecked.indices) return
+
+        val result = PositionLearner.computeAfterDrag(
+            reorderedUnchecked = reorderedUnchecked,
+            movedIndex = movedIndex,
+            normalizeName = ::normalizeName
+        )
+
+        dao.updateItems(result.updatedItems)
+        dao.touchList(listId)
+
+        val now = System.currentTimeMillis()
+        for ((normalizedName, pos) in result.learnedCatalogPositions) {
+            val matchingItem = result.updatedItems.firstOrNull { normalizeName(it.name) == normalizedName }
+            val existing = dao.findCatalogByNormalizedName(normalizedName)
+            if (existing != null) {
+                dao.updateCatalogItem(existing.copy(preferredPosition = pos))
+            } else if (matchingItem != null) {
+                dao.upsertCatalogItem(
+                    CatalogItemEntity(
+                        name = matchingItem.name,
+                        normalizedName = normalizedName,
+                        lastUnitPrice = matchingItem.unitPrice,
+                        lastDiscountPercent = matchingItem.discountPercent,
+                        lastIsByWeight = matchingItem.isByWeight,
+                        usageCount = 1,
+                        purchaseCount = 0,
+                        preferredPosition = pos,
+                        lastUsedAt = now
+                    )
+                )
+            }
+        }
+
+        if (result.needsGlobalRebalance) {
+            rebalanceGlobalCatalogPositions()
+        }
+    }
+
+    private suspend fun rebalanceGlobalCatalogPositions() {
+        val allPositioned = dao.getAllCatalogItemsWithPosition()
+        if (allPositioned.isEmpty()) return
+        val rebalanced = allPositioned.mapIndexed { index, item ->
+            item.copy(preferredPosition = (index + 1) * PositionLearner.STEP)
+        }
+        dao.updateCatalogItems(rebalanced)
     }
 
     suspend fun toggleItemChecked(item: ShoppingItemEntity): Boolean {
