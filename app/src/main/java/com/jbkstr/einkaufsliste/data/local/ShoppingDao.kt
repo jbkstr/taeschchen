@@ -55,7 +55,20 @@ interface ShoppingDao {
     )
     fun observeItemsForList(listId: Long): Flow<List<ShoppingItemEntity>>
 
-    @Insert
+    @Query(
+        """
+        SELECT * FROM shopping_items
+        WHERE listId = :listId AND LOWER(TRIM(name)) = :normalizedName
+        ORDER BY isChecked ASC, createdAt DESC
+        LIMIT 1
+        """
+    )
+    suspend fun findItemInListByNormalizedName(
+        listId: Long,
+        normalizedName: String
+    ): ShoppingItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: ShoppingItemEntity): Long
 
     @Update
@@ -67,19 +80,21 @@ interface ShoppingDao {
     @Query("UPDATE shopping_items SET isChecked = :isChecked WHERE id = :itemId")
     suspend fun setItemChecked(itemId: Long, isChecked: Boolean)
 
-    @Query("DELETE FROM shopping_items WHERE listId = :listId AND LOWER(TRIM(name)) = :normalizedName")
-    suspend fun deleteItemFromListByName(listId: Long, normalizedName: String)
-
     // --- Lokaler Artikel- & Preiskatalog ---
 
-    @Query("SELECT * FROM catalog_items ORDER BY usageCount DESC, lastUsedAt DESC")
+    /**
+     * Sortiert nach echten Käufen (purchaseCount), danach Nutzungshäufigkeit und Aktualität.
+     */
+    @Query(
+        """
+        SELECT * FROM catalog_items
+        ORDER BY purchaseCount DESC, usageCount DESC, lastUsedAt DESC
+        """
+    )
     fun observeCatalogFrequent(): Flow<List<CatalogItemEntity>>
 
     @Query("SELECT * FROM catalog_items ORDER BY lastUsedAt DESC")
     fun observeCatalogRecent(): Flow<List<CatalogItemEntity>>
-
-    @Query("SELECT * FROM catalog_items ORDER BY name COLLATE NOCASE ASC")
-    fun observeCatalogAlphabetical(): Flow<List<CatalogItemEntity>>
 
     @Query("SELECT * FROM catalog_items WHERE normalizedName = :normalizedName LIMIT 1")
     suspend fun findCatalogByNormalizedName(normalizedName: String): CatalogItemEntity?

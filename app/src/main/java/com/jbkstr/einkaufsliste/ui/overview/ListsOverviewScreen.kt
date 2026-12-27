@@ -48,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +70,7 @@ import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -211,7 +216,7 @@ fun ListsOverviewScreen(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Liste löschen?") },
             text = {
-                Text("„${target.name}“ und alle enthaltenen Artikel werden dauerhaft entfernt. Dein Artikel-Katalog bleibt erhalten.")
+                Text("„${target.name}“ und alle enthaltenen Artikel werden dauerhaft entfernt. Dein Artikel-Verlauf bleibt erhalten.")
             },
             confirmButton = {
                 Button(
@@ -414,6 +419,15 @@ private fun CreateListDialog(
     val placeholder = "Neue Liste - $todayShort"
     var name by remember { mutableStateOf("") }
 
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(Unit) {
+        delay(120)
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+
     val suggestionsRow1 = listOf("Lidl", "Kaufland", "Aldi Süd", "Rewe", "Edeka")
     val suggestionsRow2 = listOf("Einkaufen", "Lebensmittel", "Drogerie", todayShort)
 
@@ -438,7 +452,9 @@ private fun CreateListDialog(
                         imeAction = ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
                 )
 
                 Text(
@@ -494,6 +510,14 @@ private fun RenameListDialog(
     onConfirm: (String) -> Unit
 ) {
     var text by remember { mutableStateOf(currentName) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(Unit) {
+        delay(120)
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -513,7 +537,9 @@ private fun RenameListDialog(
                         if (text.isNotBlank()) onConfirm(text)
                     }
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
             )
         },
         confirmButton = {

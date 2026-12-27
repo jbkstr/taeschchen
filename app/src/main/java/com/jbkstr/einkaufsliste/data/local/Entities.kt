@@ -35,6 +35,7 @@ data class ShoppingItemEntity(
     val unitPrice: Double? = null,
     val discountPercent: Double = 0.0,
     val isChecked: Boolean = false,
+    val isByWeight: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -49,7 +50,9 @@ data class CatalogItemEntity(
     val normalizedName: String,
     val lastUnitPrice: Double? = null,
     val lastDiscountPercent: Double = 0.0,
+    val lastIsByWeight: Boolean = false,
     val usageCount: Int = 1,
+    val purchaseCount: Int = 0,
     val lastUsedAt: Long = System.currentTimeMillis()
 )
 

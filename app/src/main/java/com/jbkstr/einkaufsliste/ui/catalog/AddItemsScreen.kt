@@ -30,12 +30,16 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +52,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +62,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,9 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbkstr.einkaufsliste.data.local.CatalogItemEntity
 import com.jbkstr.einkaufsliste.data.local.PriceCalculator
+import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -81,22 +92,26 @@ fun AddItemsScreen(
     val currentItems by repository.observeItemsForList(listId).collectAsStateWithLifecycle(initialValue = emptyList())
     val frequentCatalog by repository.observeCatalogFrequent().collectAsStateWithLifecycle(initialValue = emptyList())
     val recentCatalog by repository.observeCatalogRecent().collectAsStateWithLifecycle(initialValue = emptyList())
-    val alphabeticalCatalog by repository.observeCatalogAlphabetical().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var editCatalogTarget by remember { mutableStateOf<CatalogItemEntity?>(null) }
     var deleteCatalogTarget by remember { mutableStateOf<CatalogItemEntity?>(null) }
 
-    val activeNames = remember(currentItems) {
-        currentItems.map { ShoppingRepository.normalizeName(it.name) }.toSet()
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(Unit) {
+        delay(120)
+        focusRequester.requestFocus()
+        keyboardController?.show()
     }
 
-    val activeCatalog = when (selectedTab) {
-        0 -> frequentCatalog
-        1 -> recentCatalog
-        else -> alphabeticalCatalog
+    val activeItemByName = remember(currentItems) {
+        currentItems.associateBy { ShoppingRepository.normalizeName(it.name) }
     }
+
+    val activeCatalog = if (selectedTab == 0) frequentCatalog else recentCatalog
 
     val filteredCatalog = remember(activeCatalog, searchQuery) {
         val q = searchQuery.trim().lowercase(Locale.GERMANY)
@@ -113,7 +128,7 @@ fun AddItemsScreen(
         val trimmed = searchQuery.trim()
         if (trimmed.isNotEmpty()) {
             scope.launch {
-                repository.addItemToList(listId = listId, name = trimmed)
+                repository.addOrIncrementItemInList(listId = listId, name = trimmed)
             }
             searchQuery = ""
         }
@@ -164,6 +179,7 @@ fun AddItemsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .padding(end = 6.dp)
+                            .focusRequester(focusRequester)
                     )
                 }
 
@@ -175,19 +191,25 @@ fun AddItemsScreen(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = { Text("Häufig") },
-                        icon = { Icon(Icons.Rounded.StarOutline, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        icon = {
+                            Icon(
+                                Icons.Rounded.StarOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Aktuell") },
-                        icon = { Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
-                    Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        text = { Text("Katalog") },
-                        icon = { Icon(Icons.Rounded.SortByAlpha, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        icon = {
+                            Icon(
+                                Icons.Rounded.History,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     )
                 }
             }
@@ -273,7 +295,7 @@ fun AddItemsScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Tippe oben einen Artikel ein (z. B. „Bananen“ oder „Flaschenpfand“). Jeder Artikel & sein letzter Preis werden automatisch hier gemerkt und lassen sich jederzeit bearbeiten oder löschen.",
+                            text = "Tippe oben einen Artikel ein (z. B. „Bananen“ oder „Flaschenpfand“). Häufig gekaufte Artikel wandern hier automatisch nach oben.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -282,23 +304,25 @@ fun AddItemsScreen(
             }
 
             items(filteredCatalog, key = { it.id }) { catalogItem ->
-                val isOnList = activeNames.contains(catalogItem.normalizedName)
+                val listItem = activeItemByName[catalogItem.normalizedName]
                 CatalogItemRow(
                     item = catalogItem,
-                    isOnList = isOnList,
-                    onAddToList = {
+                    activeListItem = listItem,
+                    showPurchaseBadge = selectedTab == 0 && catalogItem.purchaseCount > 0,
+                    onIncrement = {
                         scope.launch {
-                            repository.addItemToList(
+                            repository.addOrIncrementItemInList(
                                 listId = listId,
                                 name = catalogItem.name,
                                 unitPrice = catalogItem.lastUnitPrice,
-                                discountPercent = catalogItem.lastDiscountPercent
+                                discountPercent = catalogItem.lastDiscountPercent,
+                                isByWeight = catalogItem.lastIsByWeight
                             )
                         }
                     },
-                    onRemoveFromList = {
+                    onDecrement = {
                         scope.launch {
-                            repository.removeItemFromListByName(listId, catalogItem.name)
+                            repository.decrementItemInList(listId, catalogItem.name)
                         }
                     },
                     onEditCatalog = { editCatalogTarget = catalogItem },
@@ -312,10 +336,16 @@ fun AddItemsScreen(
         EditCatalogItemDialog(
             item = target,
             onDismiss = { editCatalogTarget = null },
-            onSave = { newName, newPrice, newDiscount ->
+            onSave = { newName, newPrice, newDiscount, newIsByWeight ->
                 editCatalogTarget = null
                 scope.launch {
-                    repository.updateCatalogItem(target, newName, newPrice, newDiscount)
+                    repository.updateCatalogItem(
+                        target,
+                        newName,
+                        newPrice,
+                        newDiscount,
+                        newIsByWeight
+                    )
                 }
             }
         )
@@ -326,7 +356,7 @@ fun AddItemsScreen(
             onDismissRequest = { deleteCatalogTarget = null },
             title = { Text("Gespeicherten Artikel löschen?") },
             text = {
-                Text("„${target.name}“ und der gemerkte letzte Preis werden aus deinem lokalen Katalog entfernt.")
+                Text("„${target.name}“ und der gemerkte letzte Preis werden aus deinem lokalen Verlauf entfernt.")
             },
             confirmButton = {
                 Button(
@@ -354,23 +384,26 @@ fun AddItemsScreen(
 @Composable
 private fun CatalogItemRow(
     item: CatalogItemEntity,
-    isOnList: Boolean,
-    onAddToList: () -> Unit,
-    onRemoveFromList: () -> Unit,
+    activeListItem: ShoppingItemEntity?,
+    showPurchaseBadge: Boolean,
+    onIncrement: () -> Unit,
+    onDecrement: () -> Unit,
     onEditCatalog: () -> Unit,
     onDeleteCatalog: () -> Unit
 ) {
     val semantic = LocalSemanticColors.current
+    val isOnList = activeListItem != null
+    var menuExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onAddToList)
+            .clickable(onClick = onIncrement)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -403,48 +436,122 @@ private fun CatalogItemRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (item.lastUnitPrice != null || item.lastDiscountPercent > 0.0) {
-                    val pricePart = item.lastUnitPrice?.let { PriceCalculator.formatEuro(it) } ?: "Kein Preis"
-                    val discountPart = if (item.lastDiscountPercent > 0.0) {
-                        " · ${PriceCalculator.formatDiscount(item.lastDiscountPercent)}"
-                    } else ""
+
+                val subtitleParts = buildList {
+                    item.lastUnitPrice?.let { price ->
+                        val suffix = if (item.lastIsByWeight) "/kg" else ""
+                        add("${PriceCalculator.formatEuro(price)}$suffix")
+                    }
+                    if (item.lastDiscountPercent > 0.0) {
+                        add(PriceCalculator.formatDiscount(item.lastDiscountPercent))
+                    }
+                    if (showPurchaseBadge) {
+                        add("${item.purchaseCount}× gekauft")
+                    }
+                }
+                if (subtitleParts.isNotEmpty()) {
                     Text(
-                        text = "$pricePart$discountPart",
+                        text = subtitleParts.joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontFeatureSettings = "tnum"
                         ),
                         color = if ((item.lastUnitPrice ?: 0.0) < 0.0) semantic.negativePrice
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            if (isOnList) {
-                IconButton(onClick = onRemoveFromList) {
+            // Mengen-Stepper (- / Anzahl / +), sobald der Artikel auf der Liste ist
+            if (activeListItem != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(
+                        onClick = onDecrement,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Remove,
+                            contentDescription = "Anzahl verringern",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    val qtyLabel = if (activeListItem.isByWeight) {
+                        "${PriceCalculator.formatQuantity(activeListItem.quantity)} kg"
+                    } else {
+                        PriceCalculator.formatQuantity(activeListItem.quantity)
+                    }
+                    Text(
+                        text = qtyLabel,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+
+                    IconButton(
+                        onClick = onIncrement,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Anzahl erhöhen",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Von Liste entfernen",
-                        tint = MaterialTheme.colorScheme.error
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "Artikel-Optionen",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-            }
-
-            IconButton(onClick = onEditCatalog) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = "Gespeicherten Artikel bearbeiten",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            IconButton(onClick = onDeleteCatalog) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Aus Katalog löschen",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Bearbeiten") },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onEditCatalog()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text("Löschen", color = MaterialTheme.colorScheme.error)
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onDeleteCatalog()
+                        }
+                    )
+                }
             }
         }
 
@@ -459,9 +566,10 @@ private fun CatalogItemRow(
 private fun EditCatalogItemDialog(
     item: CatalogItemEntity,
     onDismiss: () -> Unit,
-    onSave: (name: String, lastUnitPrice: Double?, lastDiscountPercent: Double) -> Unit
+    onSave: (name: String, lastUnitPrice: Double?, lastDiscountPercent: Double, isByWeight: Boolean) -> Unit
 ) {
     var name by remember { mutableStateOf(item.name) }
+    var isByWeight by remember { mutableStateOf(item.lastIsByWeight) }
     var priceText by remember {
         mutableStateOf(
             item.lastUnitPrice?.let { String.format(Locale.GERMANY, "%.2f", it) } ?: ""
@@ -475,7 +583,7 @@ private fun EditCatalogItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Katalog-Artikel bearbeiten") },
+        title = { Text("Artikel bearbeiten") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -487,6 +595,19 @@ private fun EditCatalogItemDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !isByWeight,
+                        onClick = { isByWeight = false },
+                        label = { Text("Stück / Menge") }
+                    )
+                    FilterChip(
+                        selected = isByWeight,
+                        onClick = { isByWeight = true },
+                        label = { Text("Gewicht (kg)") }
+                    )
+                }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -509,8 +630,8 @@ private fun EditCatalogItemDialog(
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it },
-                        label = { Text("Letzter Preis (€)") },
-                        placeholder = { Text("z. B. 1,99 oder -0,25") },
+                        label = { Text(if (isByWeight) "Letzter KG-Preis (€/kg)" else "Letzter Preis (€)") },
+                        placeholder = { Text(if (isByWeight) "z. B. 2,99" else "z. B. 1,99 oder -0,25") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -536,7 +657,7 @@ private fun EditCatalogItemDialog(
                     val parsedPrice = PriceCalculator.parseGermanDecimal(priceText)
                     val parsedDiscount = (PriceCalculator.parseGermanDecimal(discountText) ?: 0.0)
                         .coerceIn(0.0, 100.0)
-                    onSave(name.trim(), parsedPrice, parsedDiscount)
+                    onSave(name.trim(), parsedPrice, parsedDiscount, isByWeight)
                 },
                 enabled = name.isNotBlank()
             ) {

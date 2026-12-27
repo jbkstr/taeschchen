@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,7 +32,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +40,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -88,11 +90,40 @@ fun ListDetailScreen(
     val items by repository.observeItemsForList(listId).collectAsStateWithLifecycle(initialValue = emptyList())
     val summary = remember(items) { PriceCalculator.calculateSummary(items) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
 
+    fun showUndoSnackbar(message: String, onUndo: suspend () -> Unit) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = "Rückgängig",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onUndo()
+            }
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    actionColor = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
         topBar = {
             Column(
                 modifier = Modifier
@@ -167,7 +198,7 @@ fun ListDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Tippe auf „+ Hinzufügen“, um Artikel anzulegen oder aus deinem Katalog zu wählen.",
+                    text = "Tippe auf „+ Hinzufügen“, um Artikel anzulegen oder aus deinen häufigen Artikeln zu wählen.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -185,11 +216,33 @@ fun ListDetailScreen(
                 items(items, key = { it.id }) { item ->
                     SwipeableShoppingItemRow(
                         item = item,
-                        onToggleChecked = {
+                        onToggleCheckedByTap = {
                             scope.launch { repository.toggleItemChecked(item) }
                         },
-                        onDelete = {
-                            scope.launch { repository.deleteItem(item) }
+                        onToggleCheckedBySwipe = {
+                            scope.launch {
+                                val nextChecked = repository.toggleItemChecked(item)
+                                val msg = if (nextChecked) {
+                                    "„${item.name}“ im Einkaufswagen"
+                                } else {
+                                    "„${item.name}“ wieder offen"
+                                }
+                                showUndoSnackbar(msg) {
+                                    repository.setItemChecked(
+                                        item.copy(isChecked = nextChecked),
+                                        !nextChecked
+                                    )
+                                }
+                            }
+                        },
+                        onDeleteBySwipe = {
+                            val deletedSnapshot = item
+                            scope.launch {
+                                repository.deleteItem(deletedSnapshot)
+                                showUndoSnackbar("„${deletedSnapshot.name}“ gelöscht") {
+                                    repository.restoreItem(deletedSnapshot)
+                                }
+                            }
                         },
                         onClick = { editingItem = item },
                         modifier = Modifier.animateItem()
@@ -209,7 +262,12 @@ fun ListDetailScreen(
             },
             onDelete = { toDelete ->
                 editingItem = null
-                scope.launch { repository.deleteItem(toDelete) }
+                scope.launch {
+                    repository.deleteItem(toDelete)
+                    showUndoSnackbar("„${toDelete.name}“ gelöscht") {
+                        repository.restoreItem(toDelete)
+                    }
+                }
             }
         )
     }
@@ -300,8 +358,9 @@ private fun PriceSummaryColumn(
 @Composable
 private fun SwipeableShoppingItemRow(
     item: ShoppingItemEntity,
-    onToggleChecked: () -> Unit,
-    onDelete: () -> Unit,
+    onToggleCheckedByTap: () -> Unit,
+    onToggleCheckedBySwipe: () -> Unit,
+    onDeleteBySwipe: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -309,11 +368,11 @@ private fun SwipeableShoppingItemRow(
         confirmValueChange = { value ->
             when (value) {
                 SwipeToDismissBoxValue.StartToEnd -> {
-                    onToggleChecked()
+                    onToggleCheckedBySwipe()
                     false
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
-                    onDelete()
+                    onDeleteBySwipe()
                     true
                 }
                 SwipeToDismissBoxValue.Settled -> false
@@ -387,7 +446,7 @@ private fun SwipeableShoppingItemRow(
     ) {
         ShoppingItemRowContent(
             item = item,
-            onToggleChecked = onToggleChecked,
+            onToggleChecked = onToggleCheckedByTap,
             onClick = onClick
         )
     }
@@ -401,6 +460,7 @@ private fun ShoppingItemRowContent(
 ) {
     val semantic = LocalSemanticColors.current
     val totalPrice = PriceCalculator.calculateItemTotal(item)
+    val amountLabel = PriceCalculator.formatAmountLabel(item.quantity, item.isByWeight)
     val rowBg = if (item.isChecked) semantic.checkedRowTint else MaterialTheme.colorScheme.background
     val textColor = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onBackground
 
@@ -416,7 +476,6 @@ private fun ShoppingItemRowContent(
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Kreis-Checkbox links
             Box(
                 modifier = Modifier
                     .size(26.dp)
@@ -446,7 +505,6 @@ private fun ShoppingItemRowContent(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Name & optional Rabatt-Badge
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.name,
@@ -469,19 +527,17 @@ private fun ShoppingItemRowContent(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Menge (anzeigen wenn != 1)
-            if (item.quantity != 1.0) {
+            if (amountLabel != null) {
                 Text(
-                    text = "${PriceCalculator.formatQuantity(item.quantity)}×",
+                    text = amountLabel,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFeatureSettings = "tnum"
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.width(10.dp))
             }
 
-            // Preis
             if (totalPrice != null) {
                 val priceColor = when {
                     item.isChecked -> semantic.checkedText
@@ -517,6 +573,7 @@ private fun EditItemBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var name by remember { mutableStateOf(item.name) }
+    var isByWeight by remember { mutableStateOf(item.isByWeight) }
     var quantityText by remember { mutableStateOf(PriceCalculator.formatQuantity(item.quantity)) }
     var unitPriceText by remember {
         mutableStateOf(
@@ -529,7 +586,7 @@ private fun EditItemBottomSheet(
         )
     }
 
-    val parsedQty = (PriceCalculator.parseGermanDecimal(quantityText) ?: 1.0).coerceAtLeast(0.01)
+    val parsedQty = (PriceCalculator.parseGermanDecimal(quantityText) ?: 1.0).coerceAtLeast(0.001)
     val parsedPrice = PriceCalculator.parseGermanDecimal(unitPriceText)
     val parsedDiscount = (PriceCalculator.parseGermanDecimal(discountText) ?: 0.0).coerceIn(0.0, 100.0)
     val previewTotal = PriceCalculator.calculateItemTotal(parsedPrice, parsedQty, parsedDiscount)
@@ -574,7 +631,7 @@ private fun EditItemBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Einzelpreis + Vorzeichen-Umschalter (+ / -) für Pfand & Gutscheine
+            // Einzelpreis / KG-Preis + Vorzeichen-Umschalter (+ / -) für Pfand & Gutscheine
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -600,8 +657,12 @@ private fun EditItemBottomSheet(
                 OutlinedTextField(
                     value = unitPriceText,
                     onValueChange = { unitPriceText = it },
-                    label = { Text("Einzelpreis (€)") },
-                    placeholder = { Text("z. B. 1,99 oder -0,25") },
+                    label = {
+                        Text(if (isByWeight) "KG-Preis (€/kg)" else "Einzelpreis (€)")
+                    },
+                    placeholder = {
+                        Text(if (isByWeight) "z. B. 2,99" else "z. B. 1,99 oder -0,25")
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -609,71 +670,74 @@ private fun EditItemBottomSheet(
                 )
             }
 
-            // Menge mit Stepper
+            // Menge (mit -/+ Buttons) ODER Gewicht in kg (ohne -/+ Buttons)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
-                    onClick = {
-                        val next = (parsedQty - 1.0).coerceAtLeast(1.0)
-                        quantityText = PriceCalculator.formatQuantity(next)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(12.dp)
-                ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = "Weniger")
+                if (!isByWeight) {
+                    OutlinedButton(
+                        onClick = {
+                            val next = (parsedQty - 1.0).coerceAtLeast(1.0)
+                            quantityText = PriceCalculator.formatQuantity(next)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.Remove, contentDescription = "Weniger")
+                    }
                 }
 
                 OutlinedTextField(
                     value = quantityText,
                     onValueChange = { quantityText = it },
-                    label = { Text("Menge") },
+                    label = { Text(if (isByWeight) "Gewicht (kg)" else "Menge") },
+                    placeholder = { Text(if (isByWeight) "z. B. 0,45" else "1") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
                 )
 
-                OutlinedButton(
-                    onClick = {
-                        val next = parsedQty + 1.0
-                        quantityText = PriceCalculator.formatQuantity(next)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(12.dp)
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Mehr")
+                if (!isByWeight) {
+                    OutlinedButton(
+                        onClick = {
+                            val next = parsedQty + 1.0
+                            quantityText = PriceCalculator.formatQuantity(next)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Mehr")
+                    }
                 }
             }
 
-            // Rabatt in % + Schnellwahl-Chips
-            OutlinedTextField(
-                value = discountText,
-                onValueChange = { discountText = it },
-                label = { Text("Rabatt (%)") },
-                placeholder = { Text("0") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-
+            // Halbe Breite: Rabatt (%) | Andere Hälfte: Schalter Menge / Gewicht (kg)
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                listOf(0, 10, 15, 20, 25, 30, 50).forEach { pct ->
-                    val selected = parsedDiscount.toInt() == pct && (pct > 0 || discountText.isBlank() || discountText == "0")
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            discountText = if (pct == 0) "" else pct.toString()
-                        },
-                        label = { Text(if (pct == 0) "Kein Rabatt" else "-$pct%") }
-                    )
-                }
+                OutlinedTextField(
+                    value = discountText,
+                    onValueChange = { discountText = it },
+                    label = { Text("Rabatt (%)") },
+                    placeholder = { Text("0") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+
+                UnitModeToggle(
+                    isByWeight = isByWeight,
+                    onSelect = { isByWeight = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                )
             }
 
             // Live-Ergebnis
@@ -724,7 +788,8 @@ private fun EditItemBottomSheet(
                                     name = name.trim(),
                                     quantity = parsedQty,
                                     unitPrice = parsedPrice,
-                                    discountPercent = parsedDiscount
+                                    discountPercent = parsedDiscount,
+                                    isByWeight = isByWeight
                                 )
                             )
                         }
@@ -735,5 +800,69 @@ private fun EditItemBottomSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UnitModeToggle(
+    isByWeight: Boolean,
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        UnitModeSegment(
+            label = "Menge",
+            selected = !isByWeight,
+            onClick = { onSelect(false) },
+            modifier = Modifier.weight(1f)
+        )
+        UnitModeSegment(
+            label = "kg",
+            selected = isByWeight,
+            onClick = { onSelect(true) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun UnitModeSegment(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        label = "unitToggleBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "unitToggleText"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(12.dp))
+            .background(bgColor)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+            maxLines = 1
+        )
     }
 }

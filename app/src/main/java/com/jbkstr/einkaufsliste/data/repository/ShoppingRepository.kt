@@ -20,8 +20,6 @@ class ShoppingRepository(private val dao: ShoppingDao) {
 
     fun observeCatalogRecent(): Flow<List<CatalogItemEntity>> = dao.observeCatalogRecent()
 
-    fun observeCatalogAlphabetical(): Flow<List<CatalogItemEntity>> = dao.observeCatalogAlphabetical()
-
     suspend fun createList(name: String): Long {
         val trimmed = name.trim()
         require(trimmed.isNotEmpty())
@@ -39,33 +37,58 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         dao.deleteListById(listId)
     }
 
-    suspend fun addItemToList(
+    /**
+     * Fügt einen Artikel hinzu oder erhöht seine Menge, wenn er bereits auf der Liste steht.
+     */
+    suspend fun addOrIncrementItemInList(
         listId: Long,
         name: String,
-        quantity: Double = 1.0,
         unitPrice: Double? = null,
-        discountPercent: Double = 0.0
+        discountPercent: Double = 0.0,
+        isByWeight: Boolean? = null
     ) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
 
         val normalized = normalizeName(trimmed)
+        val existingOnList = dao.findItemInListByNormalizedName(listId, normalized)
         val existingCatalog = dao.findCatalogByNormalizedName(normalized)
+
+        if (existingOnList != null) {
+            val step = if (existingOnList.isByWeight) 0.5 else 1.0
+            dao.updateItem(
+                existingOnList.copy(
+                    quantity = existingOnList.quantity + step,
+                    isChecked = false
+                )
+            )
+            dao.touchList(listId)
+            upsertCatalogUsage(
+                name = existingOnList.name,
+                unitPrice = existingOnList.unitPrice ?: existingCatalog?.lastUnitPrice,
+                discountPercent = existingOnList.discountPercent,
+                isByWeight = existingOnList.isByWeight
+            )
+            return
+        }
+
         val resolvedPrice = unitPrice ?: existingCatalog?.lastUnitPrice
         val resolvedDiscount = if (discountPercent > 0.0) {
             discountPercent
         } else {
             existingCatalog?.lastDiscountPercent ?: 0.0
         }
+        val resolvedWeight = isByWeight ?: existingCatalog?.lastIsByWeight ?: false
 
         dao.insertItem(
             ShoppingItemEntity(
                 listId = listId,
                 name = trimmed,
-                quantity = quantity.coerceAtLeast(0.01),
+                quantity = 1.0,
                 unitPrice = resolvedPrice,
                 discountPercent = resolvedDiscount.coerceIn(0.0, 100.0),
-                isChecked = false
+                isChecked = false,
+                isByWeight = resolvedWeight
             )
         )
         dao.touchList(listId)
@@ -73,25 +96,44 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         upsertCatalogUsage(
             name = trimmed,
             unitPrice = resolvedPrice,
-            discountPercent = resolvedDiscount
+            discountPercent = resolvedDiscount,
+            isByWeight = resolvedWeight
         )
     }
 
-    suspend fun removeItemFromListByName(listId: Long, name: String) {
-        dao.deleteItemFromListByName(listId, normalizeName(name))
+    /**
+     * Verringert die Menge eines Artikels auf der Liste (oder entfernt ihn, wenn Menge <= 1 bzw. <= 0.5 kg).
+     */
+    suspend fun decrementItemInList(listId: Long, name: String) {
+        val normalized = normalizeName(name)
+        val existing = dao.findItemInListByNormalizedName(listId, normalized) ?: return
+        val step = if (existing.isByWeight) 0.5 else 1.0
+        val nextQty = existing.quantity - step
+        if (nextQty <= 0.001) {
+            dao.deleteItem(existing)
+        } else {
+            dao.updateItem(existing.copy(quantity = nextQty))
+        }
         dao.touchList(listId)
     }
 
-    suspend fun toggleItemChecked(item: ShoppingItemEntity) {
-        dao.setItemChecked(item.id, !item.isChecked)
-        dao.touchList(item.listId)
+    suspend fun toggleItemChecked(item: ShoppingItemEntity): Boolean {
+        val nextChecked = !item.isChecked
+        setItemChecked(item, nextChecked)
+        return nextChecked
     }
 
     suspend fun setItemChecked(item: ShoppingItemEntity, checked: Boolean) {
-        if (item.isChecked != checked) {
-            dao.setItemChecked(item.id, checked)
-            dao.touchList(item.listId)
-        }
+        if (item.isChecked == checked) return
+        dao.setItemChecked(item.id, checked)
+        dao.touchList(item.listId)
+        recordPurchaseDelta(
+            name = item.name,
+            unitPrice = item.unitPrice,
+            discountPercent = item.discountPercent,
+            isByWeight = item.isByWeight,
+            delta = if (checked) 1 else -1
+        )
     }
 
     suspend fun updateItem(item: ShoppingItemEntity) {
@@ -99,17 +141,17 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         if (trimmed.isEmpty()) return
         val sanitized = item.copy(
             name = trimmed,
-            quantity = item.quantity.coerceAtLeast(0.01),
+            quantity = item.quantity.coerceAtLeast(0.001),
             discountPercent = item.discountPercent.coerceIn(0.0, 100.0)
         )
         dao.updateItem(sanitized)
         dao.touchList(sanitized.listId)
 
-        // Letzten Preis im lokalen Katalog mitpflegen
-        upsertCatalogPriceOnly(
+        upsertCatalogMetadataOnly(
             name = sanitized.name,
             unitPrice = sanitized.unitPrice,
-            discountPercent = sanitized.discountPercent
+            discountPercent = sanitized.discountPercent,
+            isByWeight = sanitized.isByWeight
         )
     }
 
@@ -118,11 +160,17 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         dao.touchList(item.listId)
     }
 
+    suspend fun restoreItem(item: ShoppingItemEntity) {
+        dao.insertItem(item)
+        dao.touchList(item.listId)
+    }
+
     suspend fun updateCatalogItem(
         item: CatalogItemEntity,
         newName: String,
         newLastUnitPrice: Double?,
-        newLastDiscountPercent: Double
+        newLastDiscountPercent: Double,
+        newIsByWeight: Boolean
     ) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
@@ -135,6 +183,7 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                     name = trimmed,
                     lastUnitPrice = newLastUnitPrice,
                     lastDiscountPercent = newLastDiscountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = newIsByWeight,
                     lastUsedAt = System.currentTimeMillis()
                 )
             )
@@ -144,7 +193,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                     name = trimmed,
                     normalizedName = normalized,
                     lastUnitPrice = newLastUnitPrice,
-                    lastDiscountPercent = newLastDiscountPercent.coerceIn(0.0, 100.0)
+                    lastDiscountPercent = newLastDiscountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = newIsByWeight
                 )
             )
         }
@@ -154,10 +204,47 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         dao.deleteCatalogItem(item)
     }
 
+    private suspend fun recordPurchaseDelta(
+        name: String,
+        unitPrice: Double?,
+        discountPercent: Double,
+        isByWeight: Boolean,
+        delta: Int
+    ) {
+        val normalized = normalizeName(name)
+        val existing = dao.findCatalogByNormalizedName(normalized)
+        val now = System.currentTimeMillis()
+        if (existing != null) {
+            dao.updateCatalogItem(
+                existing.copy(
+                    purchaseCount = (existing.purchaseCount + delta).coerceAtLeast(0),
+                    lastUnitPrice = unitPrice ?: existing.lastUnitPrice,
+                    lastDiscountPercent = discountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = isByWeight,
+                    lastUsedAt = if (delta > 0) now else existing.lastUsedAt
+                )
+            )
+        } else if (delta > 0) {
+            dao.upsertCatalogItem(
+                CatalogItemEntity(
+                    name = name,
+                    normalizedName = normalized,
+                    lastUnitPrice = unitPrice,
+                    lastDiscountPercent = discountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = isByWeight,
+                    usageCount = 1,
+                    purchaseCount = delta,
+                    lastUsedAt = now
+                )
+            )
+        }
+    }
+
     private suspend fun upsertCatalogUsage(
         name: String,
         unitPrice: Double?,
-        discountPercent: Double
+        discountPercent: Double,
+        isByWeight: Boolean
     ) {
         val normalized = normalizeName(name)
         val existing = dao.findCatalogByNormalizedName(normalized)
@@ -168,6 +255,7 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                     name = name,
                     lastUnitPrice = unitPrice ?: existing.lastUnitPrice,
                     lastDiscountPercent = discountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = isByWeight,
                     usageCount = existing.usageCount + 1,
                     lastUsedAt = now
                 )
@@ -179,17 +267,20 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                     normalizedName = normalized,
                     lastUnitPrice = unitPrice,
                     lastDiscountPercent = discountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = isByWeight,
                     usageCount = 1,
+                    purchaseCount = 0,
                     lastUsedAt = now
                 )
             )
         }
     }
 
-    private suspend fun upsertCatalogPriceOnly(
+    private suspend fun upsertCatalogMetadataOnly(
         name: String,
         unitPrice: Double?,
-        discountPercent: Double
+        discountPercent: Double,
+        isByWeight: Boolean
     ) {
         val normalized = normalizeName(name)
         val existing = dao.findCatalogByNormalizedName(normalized)
@@ -200,6 +291,7 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                     name = name,
                     lastUnitPrice = unitPrice,
                     lastDiscountPercent = discountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = isByWeight,
                     lastUsedAt = now
                 )
             )
@@ -210,7 +302,9 @@ class ShoppingRepository(private val dao: ShoppingDao) {
                     normalizedName = normalized,
                     lastUnitPrice = unitPrice,
                     lastDiscountPercent = discountPercent.coerceIn(0.0, 100.0),
+                    lastIsByWeight = isByWeight,
                     usageCount = 1,
+                    purchaseCount = 0,
                     lastUsedAt = now
                 )
             )

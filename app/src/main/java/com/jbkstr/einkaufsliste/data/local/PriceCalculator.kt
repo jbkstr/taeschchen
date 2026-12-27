@@ -17,8 +17,8 @@ object PriceCalculator {
 
     /**
      * Berechnet den Gesamtpreis eines Artikels:
-     * Einzelpreis * Menge * (1 - Rabatt% / 100)
-     * Unterstützt explizit negative Einzelpreise (z. B. Flaschenpfand oder Gutscheine).
+     * (Einzelpreis oder KG-Preis) * (Menge oder Gewicht in kg) * (1 - Rabatt% / 100)
+     * Unterstützt explizit negative Preise (z. B. Flaschenpfand oder Gutscheine).
      */
     fun calculateItemTotal(
         unitPrice: Double?,
@@ -70,11 +70,21 @@ object PriceCalculator {
     }
 
     fun formatQuantity(quantity: Double): String {
-        val rounded = round(quantity * 100.0) / 100.0
-        return if (abs(rounded - rounded.toLong().toDouble()) < 0.001) {
+        val rounded = round(quantity * 1000.0) / 1000.0
+        return if (abs(rounded - rounded.toLong().toDouble()) < 0.0001) {
             rounded.toLong().toString()
         } else {
-            String.format(germanLocale, "%.2f", rounded).trimEnd('0').trimEnd(',')
+            String.format(germanLocale, "%.3f", rounded).trimEnd('0').trimEnd(',')
+        }
+    }
+
+    fun formatAmountLabel(quantity: Double, isByWeight: Boolean): String? {
+        return if (isByWeight) {
+            "${formatQuantity(quantity)} kg"
+        } else if (abs(quantity - 1.0) > 0.001) {
+            "${formatQuantity(quantity)}×"
+        } else {
+            null
         }
     }
 
@@ -88,7 +98,7 @@ object PriceCalculator {
     }
 
     fun parseGermanDecimal(input: String): Double? {
-        val cleaned = input.trim().replace("€", "").replace(" ", "").replace(",", ".")
+        val cleaned = input.trim().replace("€", "").replace("kg", "").replace(" ", "").replace(",", ".")
         if (cleaned.isEmpty() || cleaned == "-" || cleaned == "+") return null
         return cleaned.toDoubleOrNull()
     }

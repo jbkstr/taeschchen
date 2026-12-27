@@ -25,9 +25,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Liquid-Glass-Oberfläche kombiniert mit Material You Farbtönen.
- * Nutzt transluzenten Farbverlauf + feine spiegelnde Lichtkante (Specular Border)
- * für hohe Lesbarkeit im Hell- und Dunkelmodus.
+ * Liquid-Glass-Oberfläche mit frischem grünem Material-3-Schimmer
+ * und spiegelnder Lichtkante (Specular Border) für Hell- und Dunkelmodus.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -44,13 +43,13 @@ fun LiquidGlassSurface(
         Brush.linearGradient(
             colors = if (isDark) {
                 listOf(
-                    colors.primaryContainer.copy(alpha = 0.78f),
-                    colors.surfaceContainerHigh.copy(alpha = 0.84f)
+                    colors.primaryContainer.copy(alpha = 0.80f),
+                    colors.surfaceContainerHigh.copy(alpha = 0.86f)
                 )
             } else {
                 listOf(
                     colors.primaryContainer.copy(alpha = 0.72f),
-                    colors.surfaceContainer.copy(alpha = 0.88f)
+                    Color.White.copy(alpha = 0.90f)
                 )
             }
         )
@@ -58,13 +57,13 @@ fun LiquidGlassSurface(
         Brush.linearGradient(
             colors = if (isDark) {
                 listOf(
-                    colors.surfaceContainerHigh.copy(alpha = 0.84f),
-                    colors.surfaceContainer.copy(alpha = 0.74f)
+                    colors.surfaceContainerHigh.copy(alpha = 0.86f),
+                    colors.surfaceContainer.copy(alpha = 0.78f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    colors.surfaceContainerLow.copy(alpha = 0.76f)
+                    Color.White.copy(alpha = 0.92f),
+                    colors.surfaceContainerLow.copy(alpha = 0.82f)
                 )
             }
         )
@@ -73,15 +72,15 @@ fun LiquidGlassSurface(
     val specularBorder = Brush.linearGradient(
         colors = if (isDark) {
             listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.06f),
-                colors.primary.copy(alpha = 0.16f)
+                colors.primary.copy(alpha = 0.32f),
+                Color.White.copy(alpha = 0.08f),
+                colors.primary.copy(alpha = 0.18f)
             )
         } else {
             listOf(
-                Color.White.copy(alpha = 0.95f),
-                colors.outlineVariant.copy(alpha = 0.45f),
-                colors.primary.copy(alpha = 0.18f)
+                Color.White.copy(alpha = 0.98f),
+                colors.primary.copy(alpha = 0.22f),
+                colors.outlineVariant.copy(alpha = 0.50f)
             )
         }
     )
@@ -91,8 +90,8 @@ fun LiquidGlassSurface(
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.16f)
+                ambientColor = colors.primary.copy(alpha = if (isDark) 0.35f else 0.14f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.14f)
             )
             .clip(shape)
             .background(backgroundBrush)
@@ -102,7 +101,7 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Floating Action Button im Liquid-Glass + Material-You Stil.
+ * Floating Action Button im grünen Liquid-Glass-Stil.
  */
 @Composable
 fun LiquidGlassFab(
@@ -117,21 +116,21 @@ fun LiquidGlassFab(
     val fillBrush = Brush.linearGradient(
         colors = if (isDark) {
             listOf(
-                colors.primary.copy(alpha = 0.92f),
-                colors.primary.copy(alpha = 0.76f)
+                colors.primary.copy(alpha = 0.95f),
+                colors.primary.copy(alpha = 0.78f)
             )
         } else {
             listOf(
-                colors.primary.copy(alpha = 0.95f),
-                colors.primary.copy(alpha = 0.82f)
+                colors.primary.copy(alpha = 0.96f),
+                Color(0xFF146336).copy(alpha = 0.92f)
             )
         }
     )
 
     val rimBrush = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.45f else 0.70f),
-            Color.White.copy(alpha = 0.12f)
+            Color.White.copy(alpha = if (isDark) 0.50f else 0.65f),
+            Color.White.copy(alpha = 0.14f)
         )
     )
 
@@ -140,8 +139,8 @@ fun LiquidGlassFab(
             .shadow(
                 elevation = 12.dp,
                 shape = shape,
-                ambientColor = colors.primary.copy(alpha = 0.35f),
-                spotColor = colors.primary.copy(alpha = 0.40f)
+                ambientColor = colors.primary.copy(alpha = 0.40f),
+                spotColor = colors.primary.copy(alpha = 0.45f)
             )
             .clip(shape)
             .background(fillBrush)
