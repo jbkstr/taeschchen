@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jbkstr.einkaufsliste.data.local.AppDatabase
@@ -30,7 +31,7 @@ import org.robolectric.annotation.Config
  * Automatisierte Compose-Layout- und UI-Integritätstests für alle zentralen Screens von Täschchen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class LayoutIntegrityTest {
 
     @get:Rule
@@ -144,7 +145,7 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Kein Rabatt").assertDoesNotExist()
 
         // Auf kg umschalten: Preis-Label ändert sich & -/+ verschwinden
-        composeRule.onNodeWithText("kg").performClick()
+        composeRule.onNodeWithText("kg").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("KG-Preis (€/kg)").assertIsDisplayed()
