@@ -26,13 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,7 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbkstr.einkaufsliste.data.local.ShoppingListSummary
-import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
@@ -78,9 +76,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun ListsOverviewScreen(
     repository: ShoppingRepository,
-    themeMode: ThemeMode,
-    onChangeThemeMode: (ThemeMode) -> Unit,
-    onOpenList: (Long) -> Unit
+    onOpenList: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit
 ) {
     val lists by repository.observeListSummaries().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
@@ -106,30 +104,34 @@ fun ListsOverviewScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                LiquidGlassSurface(
-                    shape = CircleShape,
-                    elevation = 4.dp
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = {
-                            val next = when (themeMode) {
-                                ThemeMode.SYSTEM -> ThemeMode.LIGHT
-                                ThemeMode.LIGHT -> ThemeMode.DARK
-                                ThemeMode.DARK -> ThemeMode.SYSTEM
-                            }
-                            onChangeThemeMode(next)
-                        }
+                    LiquidGlassSurface(
+                        shape = CircleShape,
+                        elevation = 4.dp
                     ) {
-                        val (icon, desc) = when (themeMode) {
-                            ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto to "Design: System"
-                            ThemeMode.LIGHT -> Icons.Rounded.LightMode to "Design: Hell"
-                            ThemeMode.DARK -> Icons.Rounded.DarkMode to "Design: Dunkel"
+                        IconButton(onClick = onOpenAbout) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "Über Täschchen",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
                         }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = desc,
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+                    }
+
+                    LiquidGlassSurface(
+                        shape = CircleShape,
+                        elevation = 4.dp
+                    ) {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Einstellungen",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }

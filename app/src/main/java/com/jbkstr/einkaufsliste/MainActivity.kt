@@ -31,9 +31,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
+import com.jbkstr.einkaufsliste.ui.about.AboutScreen
 import com.jbkstr.einkaufsliste.ui.catalog.AddItemsScreen
 import com.jbkstr.einkaufsliste.ui.detail.ListDetailScreen
 import com.jbkstr.einkaufsliste.ui.overview.ListsOverviewScreen
+import com.jbkstr.einkaufsliste.ui.settings.SettingsScreen
 import com.jbkstr.einkaufsliste.ui.theme.EinkaufslisteTheme
 import kotlinx.coroutines.launch
 
@@ -138,11 +140,29 @@ private fun EinkaufslisteNavHost(
         composable("overview") {
             ListsOverviewScreen(
                 repository = app.repository,
-                themeMode = themeMode,
-                onChangeThemeMode = onChangeThemeMode,
                 onOpenList = { listId ->
                     navController.navigate("list/$listId")
+                },
+                onOpenSettings = {
+                    navController.navigate("settings")
+                },
+                onOpenAbout = {
+                    navController.navigate("about")
                 }
+            )
+        }
+
+        composable("settings") {
+            SettingsScreen(
+                themeMode = themeMode,
+                onChangeThemeMode = onChangeThemeMode,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("about") {
+            AboutScreen(
+                onBack = { navController.popBackStack() }
             )
         }
 
