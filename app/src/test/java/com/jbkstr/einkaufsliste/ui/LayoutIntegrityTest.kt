@@ -1,11 +1,12 @@
 package com.jbkstr.einkaufsliste.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jbkstr.einkaufsliste.data.local.AppDatabase
@@ -145,7 +146,7 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Kein Rabatt").assertDoesNotExist()
 
         // Auf kg umschalten: Preis-Label ändert sich & -/+ verschwinden
-        composeRule.onNodeWithText("kg").performScrollTo().performClick()
+        composeRule.onNodeWithText("kg").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("KG-Preis (€/kg)").assertIsDisplayed()
