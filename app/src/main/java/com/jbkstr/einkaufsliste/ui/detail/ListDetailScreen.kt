@@ -1,0 +1,739 @@
+package com.jbkstr.einkaufsliste.ui.detail
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jbkstr.einkaufsliste.data.local.PriceCalculator
+import com.jbkstr.einkaufsliste.data.local.PriceSummary
+import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
+import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
+import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
+import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ListDetailScreen(
+    listId: Long,
+    repository: ShoppingRepository,
+    onBack: () -> Unit,
+    onOpenAddItems: () -> Unit
+) {
+    val list by repository.observeListById(listId).collectAsStateWithLifecycle(initialValue = null)
+    val items by repository.observeItemsForList(listId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val summary = remember(items) { PriceCalculator.calculateSummary(items) }
+    val scope = rememberCoroutineScope()
+
+    var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Zurück",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = list?.name ?: "Einkaufsliste",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Immer sichtbare Preisübersicht im Listen-Fenster
+                PriceSummaryBar(
+                    summary = summary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+        },
+        floatingActionButton = {
+            LiquidGlassFab(
+                onClick = onOpenAddItems,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(end = 4.dp, bottom = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = "Hinzufügen",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    ) { innerPadding ->
+        if (items.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "Diese Liste ist noch leer",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Tippe auf „+ Hinzufügen“, um Artikel anzulegen oder aus deinem Katalog zu wählen.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(
+                    top = 8.dp,
+                    bottom = 112.dp
+                )
+            ) {
+                items(items, key = { it.id }) { item ->
+                    SwipeableShoppingItemRow(
+                        item = item,
+                        onToggleChecked = {
+                            scope.launch { repository.toggleItemChecked(item) }
+                        },
+                        onDelete = {
+                            scope.launch { repository.deleteItem(item) }
+                        },
+                        onClick = { editingItem = item },
+                        modifier = Modifier.animateItem()
+                    )
+                }
+            }
+        }
+    }
+
+    editingItem?.let { current ->
+        EditItemBottomSheet(
+            item = current,
+            onDismiss = { editingItem = null },
+            onSave = { updated ->
+                editingItem = null
+                scope.launch { repository.updateItem(updated) }
+            },
+            onDelete = { toDelete ->
+                editingItem = null
+                scope.launch { repository.deleteItem(toDelete) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PriceSummaryBar(
+    summary: PriceSummary,
+    modifier: Modifier = Modifier
+) {
+    val semantic = LocalSemanticColors.current
+    LiquidGlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        tinted = true,
+        elevation = 6.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PriceSummaryColumn(
+                label = "Nicht markiert",
+                amount = summary.uncheckedTotal,
+                emphasized = false,
+                positiveColor = semantic.negativePrice,
+                modifier = Modifier.weight(1f)
+            )
+            PriceSummaryColumn(
+                label = "Markiert",
+                amount = summary.checkedTotal,
+                emphasized = true,
+                positiveColor = semantic.negativePrice,
+                modifier = Modifier.weight(1f)
+            )
+            PriceSummaryColumn(
+                label = "Gesamt",
+                amount = summary.grandTotal,
+                emphasized = false,
+                positiveColor = semantic.negativePrice,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PriceSummaryColumn(
+    label: String,
+    amount: Double,
+    emphasized: Boolean,
+    positiveColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val amountColor = when {
+        amount < 0.0 -> positiveColor
+        emphasized -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = PriceCalculator.formatEuro(amount),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = amountColor,
+            maxLines = 1
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableShoppingItemRow(
+    item: ShoppingItemEntity,
+    onToggleChecked: () -> Unit,
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    onToggleChecked()
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    onDelete()
+                    true
+                }
+                SwipeToDismissBoxValue.Settled -> false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier,
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val bgColor by animateColorAsState(
+                targetValue = when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
+                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                    SwipeToDismissBoxValue.Settled -> Color.Transparent
+                },
+                label = "swipeBg"
+            )
+            val alignment = when (direction) {
+                SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                else -> Alignment.CenterStart
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = alignment
+            ) {
+                when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ShoppingCart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = if (item.isChecked) "Aus Wagen" else "In den Wagen",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    SwipeToDismissBoxValue.EndToStart -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Löschen",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
+                    SwipeToDismissBoxValue.Settled -> Unit
+                }
+            }
+        }
+    ) {
+        ShoppingItemRowContent(
+            item = item,
+            onToggleChecked = onToggleChecked,
+            onClick = onClick
+        )
+    }
+}
+
+@Composable
+private fun ShoppingItemRowContent(
+    item: ShoppingItemEntity,
+    onToggleChecked: () -> Unit,
+    onClick: () -> Unit
+) {
+    val semantic = LocalSemanticColors.current
+    val totalPrice = PriceCalculator.calculateItemTotal(item)
+    val rowBg = if (item.isChecked) semantic.checkedRowTint else MaterialTheme.colorScheme.background
+    val textColor = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onBackground
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(rowBg)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Kreis-Checkbox links
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (item.isChecked) MaterialTheme.colorScheme.primary
+                        else Color.Transparent
+                    )
+                    .border(
+                        width = 2.dp,
+                        color = if (item.isChecked) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onToggleChecked),
+                contentAlignment = Alignment.Center
+            ) {
+                if (item.isChecked) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Im Einkaufswagen",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Name & optional Rabatt-Badge
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = textColor,
+                    textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (item.discountPercent > 0.0) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Rabatt ${PriceCalculator.formatDiscount(item.discountPercent)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (item.isChecked) semantic.checkedText else semantic.positiveAccent
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Menge (anzeigen wenn != 1)
+            if (item.quantity != 1.0) {
+                Text(
+                    text = "${PriceCalculator.formatQuantity(item.quantity)}×",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+
+            // Preis
+            if (totalPrice != null) {
+                val priceColor = when {
+                    item.isChecked -> semantic.checkedText
+                    totalPrice < 0.0 -> semantic.negativePrice
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(
+                    text = PriceCalculator.formatEuro(totalPrice),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = priceColor
+                )
+            }
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            thickness = 0.6.dp
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditItemBottomSheet(
+    item: ShoppingItemEntity,
+    onDismiss: () -> Unit,
+    onSave: (ShoppingItemEntity) -> Unit,
+    onDelete: (ShoppingItemEntity) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var name by remember { mutableStateOf(item.name) }
+    var quantityText by remember { mutableStateOf(PriceCalculator.formatQuantity(item.quantity)) }
+    var unitPriceText by remember {
+        mutableStateOf(
+            item.unitPrice?.let { String.format(Locale.GERMANY, "%.2f", it) } ?: ""
+        )
+    }
+    var discountText by remember {
+        mutableStateOf(
+            if (item.discountPercent > 0.0) PriceCalculator.formatQuantity(item.discountPercent) else ""
+        )
+    }
+
+    val parsedQty = (PriceCalculator.parseGermanDecimal(quantityText) ?: 1.0).coerceAtLeast(0.01)
+    val parsedPrice = PriceCalculator.parseGermanDecimal(unitPriceText)
+    val parsedDiscount = (PriceCalculator.parseGermanDecimal(discountText) ?: 0.0).coerceIn(0.0, 100.0)
+    val previewTotal = PriceCalculator.calculateItemTotal(parsedPrice, parsedQty, parsedDiscount)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Artikel bearbeiten",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                IconButton(onClick = { onDelete(item) }) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Löschen",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Artikel") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Einzelpreis + Vorzeichen-Umschalter (+ / -) für Pfand & Gutscheine
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        unitPriceText = if (unitPriceText.startsWith("-")) {
+                            unitPriceText.removePrefix("-")
+                        } else {
+                            "-$unitPriceText"
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        text = if (unitPriceText.startsWith("-")) "−" else "+/−",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                OutlinedTextField(
+                    value = unitPriceText,
+                    onValueChange = { unitPriceText = it },
+                    label = { Text("Einzelpreis (€)") },
+                    placeholder = { Text("z. B. 1,99 oder -0,25") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Menge mit Stepper
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        val next = (parsedQty - 1.0).coerceAtLeast(1.0)
+                        quantityText = PriceCalculator.formatQuantity(next)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Remove, contentDescription = "Weniger")
+                }
+
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { quantityText = it },
+                    label = { Text("Menge") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        val next = parsedQty + 1.0
+                        quantityText = PriceCalculator.formatQuantity(next)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Mehr")
+                }
+            }
+
+            // Rabatt in % + Schnellwahl-Chips
+            OutlinedTextField(
+                value = discountText,
+                onValueChange = { discountText = it },
+                label = { Text("Rabatt (%)") },
+                placeholder = { Text("0") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(0, 10, 15, 20, 25, 30, 50).forEach { pct ->
+                    val selected = parsedDiscount.toInt() == pct && (pct > 0 || discountText.isBlank() || discountText == "0")
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            discountText = if (pct == 0) "" else pct.toString()
+                        },
+                        label = { Text(if (pct == 0) "Kein Rabatt" else "-$pct%") }
+                    )
+                }
+            }
+
+            // Live-Ergebnis
+            LiquidGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                tinted = true,
+                elevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Artikel gesamt",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = previewTotal?.let { PriceCalculator.formatEuro(it) } ?: "—",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("Abbrechen")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        if (name.isNotBlank()) {
+                            onSave(
+                                item.copy(
+                                    name = name.trim(),
+                                    quantity = parsedQty,
+                                    unitPrice = parsedPrice,
+                                    discountPercent = parsedDiscount
+                                )
+                            )
+                        }
+                    },
+                    enabled = name.isNotBlank()
+                ) {
+                    Text("Speichern")
+                }
+            }
+        }
+    }
+}
