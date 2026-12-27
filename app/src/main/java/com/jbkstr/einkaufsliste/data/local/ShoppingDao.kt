@@ -44,11 +44,11 @@ interface ShoppingDao {
     suspend fun deleteListById(listId: Long)
 
     /**
-     * Sortier-Priorität:
-     * 1. Unmarkierte Artikel immer oben, markierte ganz unten.
-     * 2. Unmarkierte mit gelernter Position stehen immer über Artikeln ohne gelernte Position.
-     * 3. Innerhalb der platzierten Artikel zählt die gelernte sortOrder.
-     * 4. Artikel ohne gelernte Position stehen ganz unten bei den unmarkierten nach Erstellungszeit.
+     * Sorting priority:
+     * 1. Unchecked items first, checked items at the bottom.
+     * 2. Unchecked items with a learned position always appear above unplaced items.
+     * 3. Placed items follow their learned sortOrder.
+     * 4. Unplaced items sit at the bottom of the unchecked section by creation time.
      */
     @Query(
         """
@@ -87,7 +87,7 @@ interface ShoppingDao {
     @Query("UPDATE shopping_items SET isChecked = :isChecked WHERE id = :itemId")
     suspend fun setItemChecked(itemId: Long, isChecked: Boolean)
 
-    // --- Lokaler Artikel- & Preiskatalog ---
+    // --- Local item & price catalog ---
 
     @Query(
         """

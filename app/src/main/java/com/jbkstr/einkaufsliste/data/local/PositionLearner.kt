@@ -9,17 +9,16 @@ data class ReorderResult(
 )
 
 /**
- * Selbstlernender Positions-Algorithmus für den persönlichen Supermarkt-Laufweg.
+ * Self-learning position algorithm for the user's personal supermarket aisle order.
  *
- * Grundregeln:
- * - Elemente ohne gelernte Position bleiben unplatziert (hasPreferredPosition = false)
- *   und landen beim Hinzufügen immer ganz unten bei den nicht markierten Artikeln.
- * - Sobald ein Artikel per Drag & Drop verschoben wird, lernt er direkt seine neue
- *   relative Position zwischen den benachbarten platzierten Artikeln.
- * - Stehen oberhalb der Ablagestelle noch unplatzierte Artikel, werden diese mit in
- *   die gelernte Reihenfolge aufgenommen, sodass die visuelle Reihenfolge nach dem
- *   Loslassen exakt erhalten bleibt und nichts unerwartet wegspringt.
- * - Unplatzierte Artikel unterhalb der Ablagestelle bleiben unplatziert.
+ * Core rules:
+ * - Items without a learned position remain unplaced (hasPreferredPosition = false)
+ *   and are always added at the bottom of the unchecked items.
+ * - Whenever an item is reordered via drag & drop, it immediately learns its new
+ *   relative position between neighboring placed items.
+ * - Unplaced items sitting above the drop target are folded into the learned prefix
+ *   so the visual order remains exact after drop with no unexpected jumps.
+ * - Unplaced items below the drop target remain unplaced.
  */
 object PositionLearner {
 
@@ -39,13 +38,13 @@ object PositionLearner {
             )
         }
 
-        // Alle Elemente bis einschließlich movedIndex sowie alle Elemente danach,
-        // die bereits eine gelernte Position besitzen, bilden den platzierten Präfix.
+        // All items up to movedIndex plus any later items that already have a learned
+        // position form the placed prefix.
         val lastPositionedAfter = reorderedUnchecked.indexOfLast { it.hasPreferredPosition }
         val activeEndIndex = maxOf(movedIndex, lastPositionedAfter)
 
-        // Bestehende Positionen der Elemente in [0..activeEndIndex], außer dem verschobenen Element selbst
-        // (es bekommt seine neue Position relativ zu den Nachbarn).
+        // Existing positions for [0..activeEndIndex], excluding the moved item itself
+        // (which receives a fresh position relative to its neighbors).
         val newPositions = DoubleArray(activeEndIndex + 1) { Double.NaN }
         for (i in 0..activeEndIndex) {
             if (i != movedIndex && reorderedUnchecked[i].hasPreferredPosition) {
@@ -53,9 +52,8 @@ object PositionLearner {
             }
         }
 
-        // Prüfen, ob bestehende Anker in [0..activeEndIndex] noch streng monoton steigen.
-        // Falls nicht (z. B. wenn zwei bereits gelernte Elemente umgedreht wurden), kalibrieren wir
-        // den betroffenen Bereich sauber zwischen den äußeren Grenzen neu.
+        // Verify whether existing anchors in [0..activeEndIndex] remain strictly increasing.
+        // If not (e.g., when two already-learned items swapped places), recalibrate the range cleanly.
         val anchorIndices = (0..activeEndIndex).filter { !newPositions[it].isNaN() }
         var anchorsMonotonic = true
         for (k in 1 until anchorIndices.size) {
@@ -68,7 +66,7 @@ object PositionLearner {
         var needsRebalance = false
 
         if (anchorIndices.isEmpty()) {
-            // Erster gelernter Abschnitt überhaupt
+            // First learned sequence ever
             for (i in 0..activeEndIndex) {
                 newPositions[i] = (i + 1) * STEP
             }
@@ -79,8 +77,8 @@ object PositionLearner {
             }
             needsRebalance = true
         } else {
-            // Fülle Lücken (inkl. movedIndex und evtl. unplatzierte Elemente oberhalb von movedIndex)
-            // sauber zwischen den jeweiligen linken und rechten Ankern.
+            // Fill gaps (including movedIndex and any unplaced items above it)
+            // cleanly between surrounding left and right anchors.
             var cursor = 0
             while (cursor <= activeEndIndex) {
                 if (!newPositions[cursor].isNaN()) {
@@ -109,13 +107,13 @@ object PositionLearner {
                         }
                     }
                     leftPos == null && rightPos != null -> {
-                        // Vor dem ersten Anker (ganz nach oben gezogen)
+                        // Placed before the first anchor (dragged to the top)
                         for (k in 0 until gapCount) {
                             newPositions[gapStart + k] = rightPos - STEP * (gapCount - k)
                         }
                     }
                     leftPos != null && rightPos == null -> {
-                        // Hinter dem letzten Anker (nach unten gezogen)
+                        // Placed after the last anchor (dragged downward)
                         for (k in 0 until gapCount) {
                             newPositions[gapStart + k] = leftPos + STEP * (k + 1)
                         }
@@ -139,7 +137,7 @@ object PositionLearner {
                     hasPreferredPosition = true
                 )
             } else {
-                // Bleibt unplatziert ganz unten bei den nicht markierten
+                // Remains unplaced at the bottom of the unchecked items
                 item.copy(
                     sortOrder = 0.0,
                     hasPreferredPosition = false

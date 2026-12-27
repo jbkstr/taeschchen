@@ -16,9 +16,9 @@ object PriceCalculator {
     private val germanLocale: Locale = Locale.GERMANY
 
     /**
-     * Berechnet den Gesamtpreis eines Artikels:
-     * (Einzelpreis oder KG-Preis) * (Menge oder Gewicht in kg) * (1 - Rabatt% / 100)
-     * Unterstützt explizit negative Preise (z. B. Flaschenpfand oder Gutscheine).
+     * Calculates an item's total price:
+     * (unit price or price per kg) * (quantity or weight in kg) * (1 - discount% / 100).
+     * Explicitly supports negative prices (e.g., bottle deposits or coupons).
      */
     fun calculateItemTotal(
         unitPrice: Double?,

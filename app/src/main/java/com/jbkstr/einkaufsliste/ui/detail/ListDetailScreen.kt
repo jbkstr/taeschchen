@@ -112,7 +112,7 @@ fun ListDetailScreen(
     val uncheckedFromDb = remember(items) { items.filter { !it.isChecked } }
     val checkedItems = remember(items) { items.filter { it.isChecked } }
 
-    // Lokaler Zustand für flüssiges Drag & Drop der unmarkierten Artikel
+    // Local drag state for smooth reordering of unchecked items
     var localUnchecked by remember { mutableStateOf(uncheckedFromDb) }
     var draggedItemId by remember { mutableStateOf<Long?>(null) }
     var draggedOffsetY by remember { mutableFloatStateOf(0f) }
@@ -189,7 +189,7 @@ fun ListDetailScreen(
                     )
                 }
 
-                // Immer sichtbare Preisübersicht im Listen-Fenster
+                // Permanently visible price summary bar
                 PriceSummaryBar(
                     summary = summary,
                     modifier = Modifier
@@ -249,7 +249,7 @@ fun ListDetailScreen(
                     bottom = 112.dp
                 )
             ) {
-                // Unmarkierte Artikel – per langem Klick verschiebbar
+                // Unchecked items — reorderable via long-press drag & drop
                 items(localUnchecked, key = { it.id }) { item ->
                     val isDragging = draggedItemId == item.id
                     val isAnyDragging = draggedItemId != null
@@ -282,7 +282,7 @@ fun ListDetailScreen(
                                         val currentIdx = currentList.indexOfFirst { it.id == item.id }
                                         if (currentIdx == -1) return@detectDragGesturesAfterLongPress
 
-                                        // Nach unten tauschen
+                                        // Swap downward
                                         if (draggedOffsetY > 0f && currentIdx < currentList.lastIndex) {
                                             val nextItem = currentList[currentIdx + 1]
                                             val nextHeight = (itemHeights[nextItem.id] ?: 140).toFloat()
@@ -296,7 +296,7 @@ fun ListDetailScreen(
                                             }
                                         }
 
-                                        // Nach oben tauschen
+                                        // Swap upward
                                         if (draggedOffsetY < 0f && currentIdx > 0) {
                                             val prevItem = currentList[currentIdx - 1]
                                             val prevHeight = (itemHeights[prevItem.id] ?: 140).toFloat()
@@ -310,7 +310,7 @@ fun ListDetailScreen(
                                             }
                                         }
 
-                                        // Sanftes Mitscrollen am oberen/unteren Rand bei langen Listen
+                                        // Gentle auto-scroll near top/bottom viewport edges
                                         val layoutInfo = listState.layoutInfo
                                         val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
                                         if (itemInfo != null) {
@@ -387,7 +387,7 @@ fun ListDetailScreen(
                     }
                 }
 
-                // Markierte Artikel (im Einkaufswagen) – automatisch ganz unten
+                // Checked items (in cart) — automatically sorted to the bottom
                 items(checkedItems, key = { it.id }) { item ->
                     SwipeableShoppingItemRow(
                         item = item,
@@ -837,7 +837,7 @@ private fun EditItemBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Einzelpreis / KG-Preis + Vorzeichen-Umschalter (+ / -) für Pfand & Gutscheine
+            // Unit / per-kg price input + sign toggle (+/-) for deposits & coupons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -876,7 +876,7 @@ private fun EditItemBottomSheet(
                 )
             }
 
-            // Menge (mit -/+ Buttons) ODER Gewicht in kg (ohne -/+ Buttons)
+            // Quantity (with -/+ steppers) OR weight in kg (without -/+ steppers)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -920,7 +920,7 @@ private fun EditItemBottomSheet(
                 }
             }
 
-            // Halbe Breite: Rabatt (%) | Andere Hälfte: Schalter Menge / Gewicht (kg)
+            // Half width: discount (%) | other half: quantity / weight (kg) toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -946,7 +946,7 @@ private fun EditItemBottomSheet(
                 )
             }
 
-            // Live-Ergebnis
+            // Live total preview
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),

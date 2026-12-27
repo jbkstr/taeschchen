@@ -1,3 +1,3 @@
 @AGENTS.md
 
-Alle projektspezifischen Regeln, Architektur-Leitplanken, Design-Vorgaben und Prüfscripts für **Täschchen** sind verbindlich in `AGENTS.md` definiert. Lies und befolge `AGENTS.md` vor jeder Änderung.
+All project-specific rules, architecture guardrails, design conventions, language rules, and verification scripts for **Täschchen** are defined in `AGENTS.md`. Read and follow `AGENTS.md` before making any changes.

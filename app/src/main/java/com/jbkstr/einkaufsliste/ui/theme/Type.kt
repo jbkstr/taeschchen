@@ -9,8 +9,8 @@ import androidx.compose.ui.unit.sp
 import com.jbkstr.einkaufsliste.R
 
 /**
- * Moderne, gebundelte Sans-Serif-Schrift (Plus Jakarta Sans)
- * durchgängig für alle 15 Material-3-Typografie-Stile (inkl. Tabs, Dialoge & Buttons).
+ * Bundled modern sans-serif typography (Plus Jakarta Sans)
+ * applied consistently across all 15 Material 3 text styles (including tabs, dialogs, and buttons).
  */
 val PlusJakartaSans = FontFamily(
     Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),

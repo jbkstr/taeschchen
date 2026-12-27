@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Liquid-Glass-Oberfläche mit neutralem Grundton und feiner Lichtkante.
- * Bei tinted=true (z. B. Preisübersicht) mit ganz sanftem Moos-Hauch.
+ * Liquid Glass surface with neutral base tones and a subtle specular border.
+ * When tinted=true (e.g., price summary bar), adds a soft moss green tint.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -101,7 +101,7 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Floating Action Button im Liquid-Glass-Stil mit warmem Terrakotta (Akzent 2).
+ * Liquid Glass floating action button using warm terracotta (secondary accent).
  */
 @Composable
 fun LiquidGlassFab(

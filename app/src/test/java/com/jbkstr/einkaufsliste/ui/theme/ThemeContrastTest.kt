@@ -8,8 +8,8 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Stellt sicher, dass alle zentralen Text-/Hintergrund-Kombinationen im Theme
- * „Moos & Terrakotta“ (Hell- & Dunkelmodus) mindestens WCAG AA (>= 4.5:1) erfüllen.
+ * Verifies that all key foreground/background color pairs in the
+ * "Moss & Terracotta" theme (light & dark) meet at least WCAG AA (>= 4.5:1).
  */
 class ThemeContrastTest {
 
@@ -32,7 +32,7 @@ class ThemeContrastTest {
     private fun assertContrastAtLeast(label: String, fg: Color, bg: Color, minRatio: Double) {
         val actual = contrastRatio(fg, bg)
         assertTrue(
-            "Kontrast für $label zu niedrig: ${"%.2f".format(actual)}:1 (erwartet >= $minRatio:1)",
+            "Contrast for $label too low: ${"%.2f".format(actual)}:1 (expected >= $minRatio:1)",
             actual >= minRatio
         )
     }

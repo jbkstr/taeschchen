@@ -11,9 +11,9 @@ import androidx.compose.ui.graphics.Color
 import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
 
 /**
- * Theme 3: Moos & Terrakotta
- * Ruhige, neutrale Hintergründe (warmes Papierweiß / warmes Steingrau)
- * kombiniert mit zwei sanften Akzenten: Moosgrün (Primary) & Terrakotta (Secondary).
+ * Moss & Terracotta theme:
+ * Calm neutral backgrounds (warm paper white / warm stone gray)
+ * paired with two soft accents: moss green (primary) and terracotta (secondary).
  */
 internal val MossClayLightColors = lightColorScheme(
     primary = Color(0xFF557845),

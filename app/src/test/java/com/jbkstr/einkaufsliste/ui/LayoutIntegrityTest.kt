@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Automatisierte Compose-Layout- und UI-Integritätstests für alle zentralen Screens von Täschchen.
+ * Automated Compose layout and UI integrity tests for all core screens in Täschchen.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -86,7 +86,7 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithContentDescription("Über Täschchen").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Einstellungen").assertIsDisplayed()
 
-        // Anti-Bloat: Keine Prospekte, Assistent oder Profil-Tabs
+        // Anti-bloat: no flyers, assistant, or profile tabs
         composeRule.onNodeWithText("Prospekte").assertDoesNotExist()
         composeRule.onNodeWithText("Assistent").assertDoesNotExist()
         composeRule.onNodeWithText("Profil").assertDoesNotExist()
@@ -125,27 +125,27 @@ class LayoutIntegrityTest {
         }
 
         composeRule.waitForIdle()
-        // Dauerhaft sichtbare Preisübersicht
+        // Permanently visible price summary
         composeRule.onNodeWithText("Nicht markiert").assertIsDisplayed()
         composeRule.onNodeWithText("Markiert").assertIsDisplayed()
         composeRule.onNodeWithText("Gesamt").assertIsDisplayed()
 
-        // Artikel + Rabatt + negativer Preis
+        // Items + discount + negative deposit price
         composeRule.onNodeWithText("Bananen").assertIsDisplayed()
         composeRule.onNodeWithText("Rabatt -20%").assertIsDisplayed()
         composeRule.onNodeWithText("Flaschenpfand").assertIsDisplayed()
 
-        // Bearbeiten-Sheet öffnen & Menge -> kg Umschaltung prüfen
+        // Open edit sheet and verify count -> kg toggle behavior
         composeRule.onNodeWithText("Bananen").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Einzelpreis (€)").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Weniger").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Mehr").assertIsDisplayed()
-        // Keine Rabatt-Presets mehr vorhanden
+        // No discount presets present
         composeRule.onNodeWithText("Kein Rabatt").assertDoesNotExist()
 
-        // Auf kg umschalten: Preis-Label ändert sich & -/+ verschwinden
+        // Switch to kg: price label updates and -/+ steppers disappear
         composeRule.onNodeWithText("kg").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
 
@@ -181,7 +181,7 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Katalog").assertDoesNotExist()
         composeRule.onNodeWithText("Fertig").assertIsDisplayed()
 
-        // Stepper für vorhandenen Artikel sichtbar
+        // Stepper visible for active item on list
         composeRule.onNodeWithText("Gurke").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anzahl verringern").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anzahl erhöhen").assertIsDisplayed()

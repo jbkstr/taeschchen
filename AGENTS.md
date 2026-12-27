@@ -1,84 +1,91 @@
-# AGENTS.md – Projektrichtlinien für „Täschchen“
+# AGENTS.md – Project Guidelines for “Täschchen”
 
-Diese Datei definiert die verbindlichen Regeln, Architektur-Entscheidungen und Qualitätsprüfungen für die Android-App **Täschchen** (`https://github.com/jbkstr/taeschchen`).
-
----
-
-## 1. Produkt- & Design-Leitplanken (Anti-Bloat)
-
-- **100 % lokal & privat**: Keine Benutzerkonten, keine Cloud, kein Teilen-Tab, keine Prospekte/Angebote, keine Werbung, kein Tracking, keine unnötigen Android-Permissions (insbesondere **kein** `INTERNET`).
-- **Sprache**: Alle UI-Texte, Fehlermeldungen, Commit-Nachrichten und Antworten an den Nutzer sind auf **Deutsch**.
-- **Farbschema „Moos & Terrakotta“** (`ui/theme/Theme.kt`, `ui/theme/LiquidGlass.kt`):
-  - **Neutrale Hintergründe** ohne Farbstich: warmes Papierweiß (`#F8F7F4`) im Hellmodus, warmes Steingrau (`#141413`) im Dunkelmodus.
-  - **Zwei sanfte Akzente**: Moosgrün (`primary`: Fortschritt, Checkboxen, „Markiert“-Summe, negative Preise/Pfand) & Terrakotta (`secondary`: Liquid-Glass-FABs, Rabatt-Hinweis).
-  - **Kein Dynamic Color** (`dynamicLightColorScheme`/`dynamicDarkColorScheme`), damit das Farbschema nicht vom System-Wallpaper überschrieben wird.
-  - **Kontraste**: Alle Text-/Flächen-Kombinationen müssen mindestens **WCAG AA (≥ 4,5:1)** erfüllen (abgesichert durch `ThemeContrastTest`).
-- **Typografie** (`ui/theme/Type.kt`):
-  - Durchgängig fest gebundelte **Plus Jakarta Sans** (`app/src/main/res/font/plus_jakarta_sans_*.ttf`) in **allen 15** Material-3-Typografie-Stilen (inkl. `titleSmall` für Tab-Header).
-  - Keine Systemfont-Fallbacks (`FontFamily.Default` / `FontFamily.SansSerif`).
-  - Preise, Mengen und Zähler nutzen Tabular Figures (`fontFeatureSettings = "tnum"`).
-- **Übergänge & Dunkelmodus**:
-  - Ruhige, langsame und weiche Fensterübergänge (~460–520 ms, `GentleEasing` in `MainActivity.kt`) ohne abrupte Skalierung.
-  - Sowohl `res/values/themes.xml` als auch `res/values-night/themes.xml` sowie `window.setBackgroundDrawable(...)` müssen den passenden Hintergrund setzen, damit im Dunkelmodus keine weißen Ränder aufblitzen.
-- **UX-Details**:
-  - `+ Neue Liste`, Umbenennen und `+ Hinzufügen` öffnen sofort Fokus & Tastatur.
-  - Im Hinzufügen-Fenster gibt es nur die Tabs **Häufig** und **Aktuell** (ohne Speicher-Hinweistexte), mit `−` / `+` Stepper pro Artikel (bei Gewicht in **0,1-kg-Schritten**).
-  - Wischgesten in der Einkaufsliste (*Im Einkaufswagen* / *Löschen*) bieten immer eine kurze **Rückgängig**-Snackbar.
-  - Markierte Artikel werden abgedimmt/durchgestrichen und automatisch ans Ende **derselben** Liste sortiert.
+This document defines the binding rules, architectural decisions, and quality checks for the Android app **Täschchen** (`https://github.com/jbkstr/taeschchen`).
 
 ---
 
-## 2. Architektur & Datenschutz-Kern
+## 1. Language & Repository Hygiene
 
-- **Tech-Stack**: Nativ Android mit **Kotlin**, **Jetpack Compose**, **Material 3**, **Navigation Compose**, **Room (SQLite)** und **DataStore Preferences**. Keine unnötigen Fremd-Libraries.
-- **Update-Kompatibilität (KRITISCH)**:
-  - `applicationId` in `app/build.gradle.kts` (`com.jbkstr.einkaufsliste`) **niemals ändern**, damit neue APKs über bestehende Installationen aktualisiert werden können, ohne lokale Listen zu verlieren.
-  - Bei **jeder** Änderung an Room-Entities muss die DB-Version in `AppDatabase.kt` erhöht und eine explizite `Migration` (`MIGRATION_x_y`) geschrieben und registriert werden. **`fallbackToDestructiveMigration()` ist verboten.**
-- **Preis-, Rabatt- & Gewichtslogik** (`PriceCalculator.kt`):
-  - Formel: `(Einzelpreis oder KG-Preis) × (Menge oder Gewicht in kg) × (1 − Rabatt% / 100)`.
-  - **Negative Preise** (z. B. Flaschenpfand `-0,25 €`, Gutscheine) sind explizit erwünscht und werden korrekt verrechnet.
-  - Preisübersicht (*Nicht markiert*, *Markiert*, *Gesamt*) ist in der Listenansicht dauerhaft sichtbar.
-  - Im Bearbeiten-Sheet gibt es **keine** Rabatt-Presets; neben dem halbbreiten Rabattfeld sitzt der `Menge / kg`-Schalter (wechselt `Einzelpreis (€)` ↔ `KG-Preis (€/kg)` und blendet bei `kg` die `−`/`+`-Buttons aus).
-- **Selbstlernender Supermarkt-Laufweg** (`PositionLearner.kt`, `ShoppingRepository.kt`):
-  - Unmarkierte Artikel lassen sich per langem Klick verschieben (Drag & Drop sperrt währenddessen `SwipeToDismissBox`).
-  - Beim Loslassen lernt der Artikel direkt seine globale relative Position (`preferredPosition` in `catalog_items`).
-  - Artikel **ohne** gelernte Position landen immer ganz unten in der Liste der nicht markierten Artikel (`ORDER BY isChecked ASC, hasPreferredPosition DESC, sortOrder ASC, createdAt ASC`).
-- **Kauf-Häufigkeit**:
-  - Der Tab **Häufig** sortiert primär nach echten Käufen (`purchaseCount DESC`), die beim Abhaken im Einkaufswagen im Hintergrund mitgezählt werden.
-  - Der Tab **Aktuell** speichert jede Eingabe und zeigt sie chronologisch (`lastUsedAt DESC, id DESC`).
+- **Repository files in English**: All files in the repository—including `README.md`, `AGENTS.md`, `CLAUDE.md`, `PRIVACY.md`, `TERMS.md`, scripts, code comments, KDoc, XML comments, and commit messages—MUST be written in **English**.
+- **App UI in German**: All user-facing UI strings inside the Android app (`strings.xml`, Compose labels, snackbars, dialogs) remain in **German** (the app is built as a personal German-language shopping list app).
+- **Conversation language**: Communicate with the user in **German**.
 
 ---
 
-## 3. Build-, Test- & Qualitäts-Workflow
+## 2. Product & Design Guardrails (Anti-Bloat)
 
-Vor jedem Commit/Push auf `main`:
+- **100% local & private**: No user accounts, no cloud sync, no sharing tab, no flyers/deals, no ads, no tracking, and no unnecessary Android permissions (especially **no** `INTERNET` permission).
+- **Color scheme “Moss & Terracotta”** (`ui/theme/Theme.kt`, `ui/theme/LiquidGlass.kt`):
+  - **Neutral backgrounds** without color cast: warm paper white (`#F8F7F4`) in light mode, warm stone gray (`#141413`) in dark mode.
+  - **Two soft accents**: Moss green (`primary`: progress bars, checkboxes, “Markiert” total, negative prices/deposits) & Terracotta (`secondary`: Liquid Glass FABs, discount badges).
+  - **No Dynamic Color** (`dynamicLightColorScheme` / `dynamicDarkColorScheme`), so the system wallpaper never overrides the custom palette.
+  - **Contrast**: All key text/surface combinations MUST meet at least **WCAG AA (≥ 4.5:1)** (enforced by `ThemeContrastTest`).
+- **Typography** (`ui/theme/Type.kt`):
+  - Bundled **Plus Jakarta Sans** (`app/src/main/res/font/plus_jakarta_sans_*.ttf`) across **all 15** Material 3 typography styles (including `titleSmall` for tab headers).
+  - No system font fallbacks (`FontFamily.Default` / `FontFamily.SansSerif`).
+  - Prices, quantities, and counters use tabular figures (`fontFeatureSettings = "tnum"`).
+- **Transitions & Dark Mode**:
+  - Calm, slow, smooth screen transitions (~460–520 ms, `GentleEasing` in `MainActivity.kt`) without abrupt scaling.
+  - Both `res/values/themes.xml` and `res/values-night/themes.xml` as well as `window.setBackgroundDrawable(...)` must set the matching background color so white edges never flash in dark mode.
+- **UX Details**:
+  - `+ Neue Liste`, rename dialogs, and `+ Hinzufügen` immediately focus the text input and open the keyboard.
+  - The Add Items screen has only the **Häufig** and **Aktuell** tabs (no local-storage hint texts), with a `−` / `+` stepper per item (**0.1 kg steps** for weight-based items).
+  - Swipe gestures in the shopping list (*In cart* / *Delete*) always show a short **Undo** snackbar.
+  - Checked items are visually dimmed/struck through and automatically sorted to the bottom of the **same** list.
 
-1. **Versionierung**: Bei funktionalen oder sichtbaren Änderungen `versionCode` (+1) und `versionName` in `app/build.gradle.kts` erhöhen.
-2. **Statische Integritätsprüfung (`--strict`)**:
+---
+
+## 3. Architecture & Data Safety
+
+- **Tech stack**: Native Android with **Kotlin**, **Jetpack Compose**, **Material 3**, **Navigation Compose**, **Room (SQLite)**, and **DataStore Preferences**. Avoid unnecessary third-party libraries.
+- **Update compatibility (CRITICAL)**:
+  - **Never change** `applicationId` in `app/build.gradle.kts` (`com.jbkstr.einkaufsliste`), so new APKs can be installed directly over existing installations without losing local lists.
+  - Whenever Room entities change, bump the database version in `AppDatabase.kt` and add + register an explicit `Migration` (`MIGRATION_x_y`). **`fallbackToDestructiveMigration()` is forbidden.**
+- **Price, discount & weight logic** (`PriceCalculator.kt`):
+  - Formula: `(unit price or price per kg) × (quantity or weight in kg) × (1 − discount% / 100)`.
+  - **Negative prices** (e.g., bottle deposit `-0.25 €`, vouchers) are explicitly supported and subtracted properly.
+  - Price summary (*Nicht markiert*, *Markiert*, *Gesamt*) stays permanently visible in the list detail view.
+  - The edit bottom sheet has **no** discount preset chips; next to the half-width discount input sits the `Menge / kg` toggle (switching `Einzelpreis (€)` ↔ `KG-Preis (€/kg)` and hiding the `−`/`+` buttons in `kg` mode).
+- **Self-learning supermarket order** (`PositionLearner.kt`, `ShoppingRepository.kt`):
+  - Unchecked items can be reordered via long-press drag & drop (`SwipeToDismissBox` is locked while dragging).
+  - On drop, the item immediately learns its global relative position (`preferredPosition` in `catalog_items`).
+  - Items **without** a learned position always land at the very bottom of the unchecked items (`ORDER BY isChecked ASC, hasPreferredPosition DESC, sortOrder ASC, createdAt ASC`).
+- **Purchase frequency**:
+  - The **Häufig** tab sorts primarily by real purchases (`purchaseCount DESC`), tracked in the background whenever an item is checked off into the cart.
+  - The **Aktuell** tab records every entry and lists them chronologically (`lastUsedAt DESC, id DESC`).
+
+---
+
+## 4. Build, Test & Quality Workflow
+
+Before every commit/push to `main`:
+
+1. **Versioning**: Increment `versionCode` (+1) and `versionName` in `app/build.gradle.kts` for functional or visible app changes.
+2. **Strict static integrity check**:
    ```bash
    ./scripts/verify.sh --strict
    ```
-   Prüft u. a. Offline-Permissions, verbotene Dependencies, unveränderte `applicationId`, Room-Migrationen, Fonts & alle 15 Typo-Stile, Night-Theme, Rechtstexte/Links, Code-Hygiene und Bloat-Freiheit.
-3. **Automatisierte Tests & Lint** (lokal mit `--with-gradle` oder über GitHub Actions):
+   Verifies offline permissions, forbidden dependencies, unchanged `applicationId`, Room migrations, bundled fonts & all 15 typography styles, night window theme, legal docs/links, code hygiene, and anti-bloat rules.
+3. **Automated tests & Android Lint** (locally with `--with-gradle` or in GitHub Actions):
    ```bash
    ./scripts/verify.sh --strict --with-gradle
    ```
-   Bzw. direkt via Gradle:
+   Or directly via Gradle:
    ```bash
    gradle testDebugUnitTest lintDebug assembleDebug
    ```
-   Umfasst:
-   - Logik-Tests (`PriceCalculatorTest`, `PositionLearnerTest`)
-   - WCAG-Kontrast-Tests (`ThemeContrastTest`)
-   - Datenbank- & Repository-Integritätstests (`ShoppingRepositoryIntegrityTest`)
-   - Compose-Layout-Tests (`LayoutIntegrityTest`)
+   Covers:
+   - Logic tests (`PriceCalculatorTest`, `PositionLearnerTest`)
+   - WCAG contrast tests (`ThemeContrastTest`)
+   - Database & repository integrity tests (`ShoppingRepositoryIntegrityTest`)
+   - Compose layout tests (`LayoutIntegrityTest`)
    - Android Lint (`app/lint.xml`, `abortOnError = true`)
-4. **CI-Verifikation**: Nach jedem Push auf `main` den GitHub-Actions-Workflow (`.github/workflows/android-build.yml`) abwarten und sicherstellen, dass Tests, Lint und der APK-Build (`taeschchen-debug-apk`) grün abschließen.
+4. **CI verification**: After pushing to `main`, wait for the GitHub Actions workflow (`.github/workflows/android-build.yml`) and confirm that checks, tests, lint, and the APK artifact (`taeschchen-debug-apk`) all succeed.
 
 ---
 
-## 4. Arbeitsweise mit dem Nutzer
+## 5. Collaboration Style
 
-- **Vor größeren Design-, Theme- oder Konzept-Entscheidungen** zuerst kurze Optionen/Vorschläge zeigen (gerne visuell), statt eigenmächtig große Umbauten vorzunehmen.
-- **Kleine, fokussierte Änderungen** bevorzugen; bestehende Features und Nutzerdaten immer schützen.
-- Bei Änderungen an Datenschutz, Permissions oder externen Links `PRIVACY.md` und `TERMS.md` im Repo-Root synchron halten.
+- **Before larger design, theme, or concept changes**, present concise options/previews first rather than making sweeping unilateral changes.
+- Prefer **small, focused changes** and always protect existing features and user data.
+- Keep `PRIVACY.md` and `TERMS.md` in sync whenever privacy behavior, permissions, or external links change.

@@ -434,7 +434,7 @@ private fun CatalogItemRow(
                 }
             }
 
-            // Mengen-Stepper (- / Anzahl / +), sobald der Artikel auf der Liste ist
+            // Quantity stepper (- / count / +) shown once the item is on the list
             if (activeListItem != null) {
                 Row(
                     modifier = Modifier

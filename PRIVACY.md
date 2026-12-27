@@ -1,26 +1,27 @@
-# Datenschutzerklärung – Täschchen
+# Privacy Policy – Täschchen
 
-**Stand:** Dezember 2026
+**Last updated:** December 2026
 
-## 1. Grundsatz: 100 % lokale Verarbeitung
-**Täschchen** ist eine vollständig lokal auf deinem Android-Gerät arbeitende Einkaufslisten-App.
+## 1. Core Principle: 100% Local Processing
+**Täschchen** is an offline-only Android shopping list application that runs exclusively on your device.
 
-- Es werden **keine personenbezogenen Daten** erhoben, an Server übertragen oder an Dritte weitergegeben.
-- Die App benötigt **kein Benutzerkonto** und keine Registrierung.
-- Die App enthält **keine Werbung**, **keine Analyse- oder Tracking-Dienste** und **keine Telemetrie**.
+- **No personal data** is collected, transmitted to external servers, or shared with third parties.
+- The app requires **no user account** and no registration.
+- The app contains **no advertisements**, **no analytics or tracking SDKs**, and **no telemetry**.
+- The app does **not** request the Android `INTERNET` permission.
 
-## 2. Lokal gespeicherte Daten
-Alle von dir eingegebenen Inhalte werden ausschließlich lokal im privaten App-Speicher deines Geräts gespeichert (SQLite/Room-Datenbank und lokale App-Einstellungen):
+## 2. Locally Stored Data
+All content you enter is stored exclusively in the app's private local storage on your device (Room/SQLite database and local preferences):
 
-- Deine Einkaufslisten und deren Namen
-- Artikel, Mengen, Gewichte, Preise, Rabatte und Abhak-Status
-- Dein Artikel-Verlauf (zuletzt verwendete Preise, Kaufhäufigkeit und selbst gelernte Sortierpositionen)
-- Deine Darstellungseinstellung (System / Hell / Dunkel)
+- Your shopping lists and their names
+- Items, quantities, weights, prices, discounts, and checked state
+- Your local item history (last prices, purchase frequency, and learned aisle positions)
+- Your appearance preference (System / Light / Dark)
 
-Diese Daten verlassen dein Gerät durch die App nicht. (Hinweis: Sofern du die systemeigene Android-Gerätesicherung aktiviert hast, können App-Daten im Rahmen deiner eigenen Android-Backup-Einstellungen gesichert werden.)
+This data never leaves your device through the app. *(Note: If you have enabled Android's built-in system backup, your device's operating system may back up app data according to your own Android settings.)*
 
-## 3. Externe Links
-Im Bereich **Über** enthält die App Links zu dieser Datenschutzerklärung und zu den Nutzungsbedingungen auf GitHub. Erst wenn du einen solchen Link aktiv antippst, öffnet dein Standard-Browser die jeweilige Webseite – dabei gelten die Datenschutzbestimmungen von GitHub.
+## 3. External Links
+The **About** screen contains links to this Privacy Policy and the Terms of Use hosted on GitHub. Only when you actively tap one of these links does your device's default web browser open the page, at which point GitHub's privacy policy applies.
 
-## 4. Löschung deiner Daten
-Du kannst Listen, Artikel und Verlaufseinträge jederzeit direkt in der App löschen. Durch das Deinstallieren der App oder das Löschen der App-Daten in den Android-Systemeinstellungen werden sämtliche lokal gespeicherten Daten vollständig von deinem Gerät entfernt.
+## 4. Deleting Your Data
+You can delete lists, items, and history entries inside the app at any time. Uninstalling the app or clearing app storage in Android system settings permanently removes all locally stored data from your device.

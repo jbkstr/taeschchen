@@ -25,7 +25,7 @@ class PositionLearnerTest {
 
     @Test
     fun draggingNewItemBetweenTwoLearnedItemsLearnsMidpoint() {
-        // Bananen (1000), Äpfel (neu -> dazwischen gezogen), Hafermilch (2000), Zucker (neu, bleibt unten)
+        // Bananen (1000), Äpfel (new -> dragged between), Hafermilch (2000), Zucker (new -> stays at bottom)
         val reordered = listOf(
             item(1, "Bananen", 1000.0, true),
             item(2, "Äpfel", 0.0, false),
@@ -40,7 +40,7 @@ class PositionLearnerTest {
         assertTrue(result.updatedItems[1].hasPreferredPosition)
         assertEquals(2000.0, result.updatedItems[2].sortOrder, 0.001)
 
-        // Zucker unterhalb bleibt unplatziert!
+        // Zucker below the drop target remains unplaced
         assertFalse(result.updatedItems[3].hasPreferredPosition)
         assertFalse(result.learnedCatalogPositions.containsKey("zucker"))
         assertEquals(1500.0, result.learnedCatalogPositions["äpfel"]!!, 0.001)
@@ -63,7 +63,7 @@ class PositionLearnerTest {
 
     @Test
     fun draggingLearnedItemPastAnotherLearnedItemUpdatesOrderImmediately() {
-        // Nutzer schiebt Spülmittel (3000) vor Bananen (1000)
+        // User drags Spülmittel (3000) ahead of Bananen (1000)
         val reordered = listOf(
             item(3, "Spülmittel", 3000.0, true),
             item(1, "Bananen", 1000.0, true),
@@ -79,7 +79,7 @@ class PositionLearnerTest {
 
     @Test
     fun draggingInBrandNewListKeepsVisualOrderAndLeavesItemsBelowUnplaced() {
-        // Brandneue Liste ohne gelernte Positionen: Gurke wurde hinter Bananen gezogen
+        // Brand new list with no learned positions: Gurke dragged right below Bananen
         val reordered = listOf(
             item(1, "Bananen", 0.0, false),
             item(2, "Gurke", 0.0, false),
@@ -91,7 +91,7 @@ class PositionLearnerTest {
         assertTrue(result.updatedItems[0].hasPreferredPosition)
         assertTrue(result.updatedItems[1].hasPreferredPosition)
         assertTrue(result.updatedItems[0].sortOrder < result.updatedItems[1].sortOrder)
-        // Spülmittel darunter bleibt unplatziert
+        // Spülmittel below remains unplaced
         assertFalse(result.updatedItems[2].hasPreferredPosition)
     }
 }

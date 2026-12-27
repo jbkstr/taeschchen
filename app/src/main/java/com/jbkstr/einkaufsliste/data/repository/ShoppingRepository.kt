@@ -40,9 +40,9 @@ class ShoppingRepository(private val dao: ShoppingDao) {
     }
 
     /**
-     * Fügt einen Artikel hinzu oder erhöht seine Menge, wenn er bereits auf der Liste steht.
-     * Artikel mit gelernter Position werden automatisch an ihrem Supermarkt-Platz einsortiert;
-     * Artikel ohne gelernte Position landen ganz unten bei den nicht markierten Artikeln.
+     * Adds an item or increments its quantity if it is already on the list.
+     * Items with a learned position are inserted automatically into the supermarket order;
+     * items without a learned position land at the bottom of the unchecked items.
      */
     suspend fun addOrIncrementItemInList(
         listId: Long,
@@ -113,8 +113,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
     }
 
     /**
-     * Verringert die Menge eines Artikels auf der Liste (in 0,1-kg-Schritten bei Gewicht, sonst 1).
-     * Fällt die Menge auf 0 oder darunter, wird der Artikel wieder von der Liste entfernt.
+     * Decrements an item's quantity on the list (0.1 kg steps for weight items, otherwise 1).
+     * Removes the item when quantity drops to 0 or below.
      */
     suspend fun decrementItemInList(listId: Long, name: String) {
         val normalized = normalizeName(name)
@@ -133,8 +133,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
     }
 
     /**
-     * Speichert eine per Drag & Drop geänderte Reihenfolge der unmarkierten Artikel
-     * und lernt die neuen Positionen dauerhaft für künftige Listen.
+     * Persists a drag-and-drop reorder of unchecked items and learns their new global
+     * positions for future lists.
      */
     suspend fun persistReorderedUncheckedItems(
         listId: Long,

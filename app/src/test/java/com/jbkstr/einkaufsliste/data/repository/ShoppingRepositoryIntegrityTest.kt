@@ -15,11 +15,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Integritätstests für die echte Room-Datenbank und das ShoppingRepository:
- * - Selbstlernende Sortier-Priorität (gelernt -> neu/unplatziert -> markiert)
- * - Echtes Kauf-Tracking (purchaseCount) für „Häufig“
- * - 0,1-kg-Schritte bei Gewichtsartikeln
- * - Chronologische Reihenfolge unter „Aktuell“
+ * Integrity tests for the real in-memory Room database and ShoppingRepository:
+ * - Self-learning sort priority (learned -> unplaced -> checked)
+ * - Real purchase frequency tracking (purchaseCount) for the "Häufig" tab
+ * - 0.1 kg step increments/decrements for weight-based items
+ * - Chronological ordering in the "Aktuell" tab
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -52,15 +52,15 @@ class ShoppingRepositoryIntegrityTest {
         repository.addOrIncrementItemInList(list1, "Hafermilch")
 
         val initial = repository.observeItemsForList(list1).first()
-        // Ziel-Laufweg: Bananen -> Hafermilch -> Spülmittel
+        // Target aisle order: Bananen -> Hafermilch -> Spülmittel
         val byName = initial.associateBy { it.name }
         val targetOrder = listOf(byName["Bananen"]!!, byName["Hafermilch"]!!, byName["Spülmittel"]!!)
         repository.persistReorderedUncheckedItems(list1, targetOrder, movedIndex = 2)
 
-        // Neue Liste in gemischter Reihenfolge + ein komplett neuer Artikel ohne Position
+        // New list in mixed order + a brand new item without a learned position
         val list2 = repository.createList("Test 2")
         repository.addOrIncrementItemInList(list2, "Spülmittel")
-        repository.addOrIncrementItemInList(list2, "Zucker") // neu, ohne gelernte Position
+        repository.addOrIncrementItemInList(list2, "Zucker") // new, unplaced
         repository.addOrIncrementItemInList(list2, "Bananen")
         repository.addOrIncrementItemInList(list2, "Hafermilch")
 
@@ -70,7 +70,7 @@ class ShoppingRepositoryIntegrityTest {
             sorted.map { it.name }
         )
 
-        // Abhaken verschiebt Bananen ganz nach unten (noch unter unplatzierte Artikel)
+        // Checking off moves Bananen to the very bottom (below unplaced items)
         repository.setItemChecked(sorted.first(), true)
         val afterCheck = repository.observeItemsForList(list2).first()
         assertEquals(
@@ -88,7 +88,7 @@ class ShoppingRepositoryIntegrityTest {
         val items = repository.observeItemsForList(listId).first()
         val milk = items.first { it.name == "Hafermilch" }
 
-        // Zweimal als gekauft markieren (über zwei Listen-Zyklen)
+        // Mark as purchased twice across two shopping cycles
         repository.setItemChecked(milk, true)
         val list2 = repository.createList("Einkauf 2")
         repository.addOrIncrementItemInList(list2, "Hafermilch")

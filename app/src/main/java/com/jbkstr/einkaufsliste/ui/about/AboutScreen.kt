@@ -92,7 +92,7 @@ fun AboutScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // App-Vorstellung
+            // App overview card
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
@@ -152,7 +152,7 @@ fun AboutScreen(
                 }
             }
 
-            // Rechtliches
+            // Legal links
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Rechtliches",
