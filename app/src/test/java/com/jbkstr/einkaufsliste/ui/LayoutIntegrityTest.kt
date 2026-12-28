@@ -16,6 +16,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jbkstr.einkaufsliste.data.local.AppDatabase
+import com.jbkstr.einkaufsliste.data.local.PriceCalculator
 import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.about.AboutScreen
@@ -373,6 +374,7 @@ class LayoutIntegrityTest {
             val id = repository.createList("Rewe")
             repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.99)
             repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Brot", unitPrice = 2.50)
             id
         }
 
@@ -389,17 +391,18 @@ class LayoutIntegrityTest {
 
         composeRule.waitForIdle()
 
+        val expectedPrice = PriceCalculator.formatEuro(3.98)
         val checkboxBounds = composeRule
-            .onNodeWithContentDescription("Hafermilch in den Einkaufswagen")
+            .onNodeWithContentDescription("Hafermilch in den Einkaufswagen", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val nameBounds = composeRule
-            .onNodeWithText("Hafermilch")
+            .onNodeWithText("Hafermilch", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val amountBounds = composeRule
-            .onNodeWithText("2×")
+            .onNodeWithText("2×", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val priceBounds = composeRule
-            .onNodeWithText("3,98 €")
+            .onNodeWithText(expectedPrice, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
         val checkboxCenterY = (checkboxBounds.top.value + checkboxBounds.bottom.value) / 2f
