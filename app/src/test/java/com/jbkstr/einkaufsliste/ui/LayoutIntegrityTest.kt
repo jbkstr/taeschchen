@@ -2,11 +2,16 @@ package com.jbkstr.einkaufsliste.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.jbkstr.einkaufsliste.data.local.AppDatabase
@@ -262,6 +267,16 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Gurke").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anzahl verringern").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anzahl erhöhen").assertIsDisplayed()
+
+        // Horizontal swipe switches between Häufig (page 0) and Aktuell (page 1)
+        composeRule.onNodeWithText("Häufig").assertIsSelected()
+        composeRule.onNodeWithTag("add_items_pager").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Aktuell").assertIsSelected()
+
+        composeRule.onNodeWithTag("add_items_pager").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Häufig").assertIsSelected()
 
         // Catalog options menu & unified EditCatalogItemBottomSheet
         composeRule.onNodeWithContentDescription("Artikel-Optionen").performClick()

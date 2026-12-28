@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -393,8 +395,9 @@ fun TaeschchenSignTogglePill(
 }
 
 /**
- * Integrated quantity stepper capsule (`− | value | +`) that seamlessly switches to a clean
- * full-width weight input with trailing `kg` unit badge when [isByWeight] is true.
+ * Integrated quantity stepper capsule (`− | value | +`) with inward-positioned stepper buttons
+ * inside the full-width tonal tile, seamlessly switching to a full-width weight input with
+ * trailing `kg` unit badge when [isByWeight] is true.
  */
 @Composable
 fun TaeschchenQuantityStepperField(
@@ -405,40 +408,133 @@ fun TaeschchenQuantityStepperField(
     onIncrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    TaeschchenTonalTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = if (isByWeight) "Gewicht (kg)" else "Menge",
-        placeholder = if (isByWeight) "z. B. 0,45" else "1",
-        tabularNumbers = true,
-        textAlign = if (isByWeight) TextAlign.Start else TextAlign.Center,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
-        leadingSlot = if (!isByWeight) {
-            {
-                TaeschchenInnerStepperButton(
-                    icon = Icons.Rounded.Remove,
-                    contentDescription = "Weniger",
-                    onClick = onDecrement
-                )
-            }
+    if (isByWeight) {
+        TaeschchenTonalTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = "Gewicht (kg)",
+            placeholder = "z. B. 0,45",
+            tabularNumbers = true,
+            textAlign = TextAlign.Start,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            trailingSlot = { TaeschchenFieldUnitSuffix(text = "kg") },
+            modifier = modifier
+        )
+        return
+    }
+
+    val colors = MaterialTheme.colorScheme
+    val focusRequester = remember { FocusRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused) {
+            colors.primary
         } else {
-            null
+            colors.outlineVariant.copy(alpha = 0.45f)
         },
-        trailingSlot = if (!isByWeight) {
-            {
-                TaeschchenInnerStepperButton(
-                    icon = Icons.Rounded.Add,
-                    contentDescription = "Mehr",
-                    onClick = onIncrement
+        label = "stepperFieldBorder"
+    )
+    val borderWidth = if (isFocused) 1.6.dp else 0.8.dp
+    val focusTile = { runCatching { focusRequester.requestFocus() }; Unit }
+    val leftInteraction = remember { MutableInteractionSource() }
+    val centerInteraction = remember { MutableInteractionSource() }
+    val rightInteraction = remember { MutableInteractionSource() }
+
+    val baseStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = colors.onSurface,
+        fontWeight = FontWeight.Medium,
+        textAlign = TextAlign.Center,
+        fontFeatureSettings = "tnum"
+    )
+
+    Column(modifier = modifier) {
+        TaeschchenFieldLabel(text = "Menge", emphasized = isFocused)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppDimens.ControlHeight)
+                .clip(AppShapes.Control)
+                .background(colors.surfaceContainerHigh)
+                .border(width = borderWidth, color = borderColor, shape = AppShapes.Control),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = leftInteraction,
+                        indication = null,
+                        onClick = focusTile
+                    )
+            )
+
+            TaeschchenInnerStepperButton(
+                icon = Icons.Rounded.Remove,
+                contentDescription = "Weniger",
+                onClick = onDecrement
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(104.dp)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = centerInteraction,
+                        indication = null,
+                        onClick = focusTile
+                    )
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = baseStyle,
+                    cursorBrush = SolidColor(colors.primary),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { isFocused = it.isFocused },
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    text = "1",
+                                    style = baseStyle,
+                                    color = colors.onSurfaceVariant.copy(alpha = 0.55f),
+                                    maxLines = 1
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
             }
-        } else {
-            {
-                TaeschchenFieldUnitSuffix(text = "kg")
-            }
+
+            TaeschchenInnerStepperButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = "Mehr",
+                onClick = onIncrement
+            )
+
+            Spacer(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = rightInteraction,
+                        indication = null,
+                        onClick = focusTile
+                    )
+            )
         }
-    )
+    }
 }
 
 @Composable

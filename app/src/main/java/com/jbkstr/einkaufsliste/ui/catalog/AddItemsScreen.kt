@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -53,7 +55,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -103,7 +105,7 @@ fun AddItemsScreen(
     val recentCatalog by repository.observeCatalogRecent().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     var editCatalogTarget by remember { mutableStateOf<CatalogItemEntity?>(null) }
     var deleteCatalogTarget by remember { mutableStateOf<CatalogItemEntity?>(null) }
 
@@ -120,17 +122,16 @@ fun AddItemsScreen(
         currentItems.associateBy { ShoppingRepository.normalizeName(it.name) }
     }
 
-    val activeCatalog = if (selectedTab == 0) frequentCatalog else recentCatalog
-
-    val filteredCatalog = remember(activeCatalog, searchQuery) {
+    val filteredFrequent = remember(frequentCatalog, searchQuery) {
         val q = searchQuery.trim().lowercase(Locale.GERMANY)
-        if (q.isEmpty()) activeCatalog
-        else activeCatalog.filter { it.normalizedName.contains(q) }
+        if (q.isEmpty()) frequentCatalog
+        else frequentCatalog.filter { it.normalizedName.contains(q) }
     }
 
-    val exactMatchExists = remember(activeCatalog, searchQuery) {
-        val norm = ShoppingRepository.normalizeName(searchQuery)
-        norm.isNotEmpty() && activeCatalog.any { it.normalizedName == norm }
+    val filteredRecent = remember(recentCatalog, searchQuery) {
+        val q = searchQuery.trim().lowercase(Locale.GERMANY)
+        if (q.isEmpty()) recentCatalog
+        else recentCatalog.filter { it.normalizedName.contains(q) }
     }
 
     val addQuickFromQuery = {
@@ -193,12 +194,12 @@ fun AddItemsScreen(
                 }
 
                 TabRow(
-                    selectedTabIndex = selectedTab,
+                    selectedTabIndex = pagerState.currentPage,
                     containerColor = MaterialTheme.colorScheme.background
                 ) {
                     Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
+                        selected = pagerState.currentPage == 0,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
                         text = { Text("Häufig") },
                         icon = {
                             Icon(
@@ -209,8 +210,8 @@ fun AddItemsScreen(
                         }
                     )
                     Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
+                        selected = pagerState.currentPage == 1,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                         text = { Text("Aktuell") },
                         icon = {
                             Icon(
@@ -242,72 +243,85 @@ fun AddItemsScreen(
             }
         }
     ) { innerPadding ->
-        LazyColumn(
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 112.dp)
-        ) {
-            if (searchQuery.isNotBlank() && !exactMatchExists) {
-                item(key = "create_new_query") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = addQuickFromQuery)
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(
-                            text = "„${searchQuery.trim()}“ hinzufügen",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                }
+                .padding(innerPadding)
+                .testTag("add_items_pager")
+        ) { page ->
+            val pageCatalog = if (page == 0) frequentCatalog else recentCatalog
+            val pageFiltered = if (page == 0) filteredFrequent else filteredRecent
+            val exactMatchExists = remember(pageCatalog, searchQuery) {
+                val norm = ShoppingRepository.normalizeName(searchQuery)
+                norm.isNotEmpty() && pageCatalog.any { it.normalizedName == norm }
             }
 
-            items(filteredCatalog, key = { it.id }) { catalogItem ->
-                val listItem = activeItemByName[catalogItem.normalizedName]
-                CatalogItemRow(
-                    item = catalogItem,
-                    activeListItem = listItem,
-                    showPurchaseBadge = selectedTab == 0 && catalogItem.purchaseCount > 0,
-                    onIncrement = {
-                        scope.launch {
-                            repository.addOrIncrementItemInList(
-                                listId = listId,
-                                name = catalogItem.name,
-                                unitPrice = catalogItem.lastUnitPrice,
-                                discountPercent = catalogItem.lastDiscountPercent,
-                                isByWeight = catalogItem.lastIsByWeight
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 112.dp)
+            ) {
+                if (searchQuery.isNotBlank() && !exactMatchExists) {
+                    item(key = "create_new_query") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = addQuickFromQuery)
+                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(
+                                text = "„${searchQuery.trim()}“ hinzufügen",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    },
-                    onDecrement = {
-                        scope.launch {
-                            repository.decrementItemInList(listId, catalogItem.name)
-                        }
-                    },
-                    onEditCatalog = { editCatalogTarget = catalogItem },
-                    onDeleteCatalog = { deleteCatalogTarget = catalogItem }
-                )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
+
+                items(pageFiltered, key = { it.id }) { catalogItem ->
+                    val listItem = activeItemByName[catalogItem.normalizedName]
+                    CatalogItemRow(
+                        item = catalogItem,
+                        activeListItem = listItem,
+                        showPurchaseBadge = page == 0 && catalogItem.purchaseCount > 0,
+                        onIncrement = {
+                            scope.launch {
+                                repository.addOrIncrementItemInList(
+                                    listId = listId,
+                                    name = catalogItem.name,
+                                    unitPrice = catalogItem.lastUnitPrice,
+                                    discountPercent = catalogItem.lastDiscountPercent,
+                                    isByWeight = catalogItem.lastIsByWeight
+                                )
+                            }
+                        },
+                        onDecrement = {
+                            scope.launch {
+                                repository.decrementItemInList(listId, catalogItem.name)
+                            }
+                        },
+                        onEditCatalog = { editCatalogTarget = catalogItem },
+                        onDeleteCatalog = { deleteCatalogTarget = catalogItem }
+                    )
+                }
             }
         }
     }
