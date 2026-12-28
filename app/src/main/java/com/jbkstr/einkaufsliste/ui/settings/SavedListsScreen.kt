@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -248,7 +249,7 @@ private fun SavedListCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 18.dp)
+                .padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -265,7 +266,10 @@ private fun SavedListCard(
                 )
 
                 Box {
-                    IconButton(onClick = { menuExpanded = true }) {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
                             contentDescription = "Optionen für gespeicherte Liste",
@@ -320,10 +324,12 @@ private fun SavedListCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(4.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 12.dp),
+                    .padding(end = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -355,7 +361,7 @@ private fun SavedListCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 12.dp)
+                    modifier = Modifier.padding(end = 8.dp)
                 )
             }
         }
@@ -449,7 +455,10 @@ private fun SavedListPreviewBottomSheet(
                                 .padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
+                            ) {
                                 Text(
                                     text = item.name,
                                     style = MaterialTheme.typography.bodyLarge,
@@ -458,6 +467,7 @@ private fun SavedListPreviewBottomSheet(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (item.discountPercent > 0.0) {
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = "Rabatt ${PriceCalculator.formatDiscount(item.discountPercent)}",
                                         style = MaterialTheme.typography.labelSmall,
@@ -473,7 +483,8 @@ private fun SavedListPreviewBottomSheet(
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
 
@@ -489,7 +500,8 @@ private fun SavedListPreviewBottomSheet(
                                         semantic.negativePrice
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                    },
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -616,13 +628,15 @@ private fun EmptySavedListsState(modifier: Modifier = Modifier) {
         Text(
             text = "Noch keine gespeicherten Listen",
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "Öffne eine Einkaufsliste und tippe oben rechts auf das Menü (⋮) → „Liste speichern“, um sie hier abzulegen.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
 }

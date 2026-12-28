@@ -3,6 +3,7 @@ package com.jbkstr.einkaufsliste.ui
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,9 +28,11 @@ import com.jbkstr.einkaufsliste.ui.theme.EinkaufslisteTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.abs
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -362,5 +365,59 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Über Täschchen").assertIsDisplayed()
         composeRule.onNodeWithText("Datenschutzerklärung").assertIsDisplayed()
         composeRule.onNodeWithText("Nutzungsbedingungen").assertIsDisplayed()
+    }
+
+    @Test
+    fun shoppingItemRowElementsShareVerticalCenter() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.99)
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+
+        val checkboxBounds = composeRule
+            .onNodeWithContentDescription("Hafermilch in den Einkaufswagen")
+            .getUnclippedBoundsInRoot()
+        val nameBounds = composeRule
+            .onNodeWithText("Hafermilch")
+            .getUnclippedBoundsInRoot()
+        val amountBounds = composeRule
+            .onNodeWithText("2×")
+            .getUnclippedBoundsInRoot()
+        val priceBounds = composeRule
+            .onNodeWithText("3,98 €")
+            .getUnclippedBoundsInRoot()
+
+        val checkboxCenterY = (checkboxBounds.top.value + checkboxBounds.bottom.value) / 2f
+        val nameCenterY = (nameBounds.top.value + nameBounds.bottom.value) / 2f
+        val amountCenterY = (amountBounds.top.value + amountBounds.bottom.value) / 2f
+        val priceCenterY = (priceBounds.top.value + priceBounds.bottom.value) / 2f
+
+        assertTrue(
+            "Checkbox ($checkboxCenterY) and item name ($nameCenterY) must share the same vertical center",
+            abs(checkboxCenterY - nameCenterY) <= 1f
+        )
+        assertTrue(
+            "Checkbox ($checkboxCenterY) and amount ($amountCenterY) must share the same vertical center",
+            abs(checkboxCenterY - amountCenterY) <= 1f
+        )
+        assertTrue(
+            "Checkbox ($checkboxCenterY) and price ($priceCenterY) must share the same vertical center",
+            abs(checkboxCenterY - priceCenterY) <= 1f
+        )
     }
 }

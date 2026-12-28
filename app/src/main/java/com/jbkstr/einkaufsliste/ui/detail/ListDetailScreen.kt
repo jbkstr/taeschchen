@@ -92,6 +92,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -400,13 +401,15 @@ fun ListDetailScreen(
                 Text(
                     text = "Diese Liste ist noch leer",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Tippe auf „+ Hinzufügen“, um Artikel anzulegen oder aus deinen häufigen Artikeln zu wählen.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
             }
         } else {
@@ -732,7 +735,7 @@ private fun PriceSummaryBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -777,12 +780,14 @@ private fun PriceSummaryColumn(
 
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
             maxLines = 1
         )
         Spacer(modifier = Modifier.height(2.dp))
@@ -793,6 +798,7 @@ private fun PriceSummaryColumn(
                 fontFeatureSettings = "tnum"
             ),
             color = amountColor,
+            textAlign = TextAlign.Center,
             maxLines = 1
         )
     }
@@ -989,7 +995,10 @@ private fun ShoppingItemRowContent(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.bodyLarge,
@@ -1009,33 +1018,41 @@ private fun ShoppingItemRowContent(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            if (amountLabel != null || totalPrice != null) {
+                Spacer(modifier = Modifier.width(12.dp))
 
-            if (amountLabel != null) {
-                Text(
-                    text = amountLabel,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-            }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (amountLabel != null) {
+                        Text(
+                            text = amountLabel,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
 
-            if (totalPrice != null) {
-                val priceColor = when {
-                    item.isChecked -> semantic.checkedText
-                    totalPrice < 0.0 -> semantic.negativePrice
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    if (totalPrice != null) {
+                        val priceColor = when {
+                            item.isChecked -> semantic.checkedText
+                            totalPrice < 0.0 -> semantic.negativePrice
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Text(
+                            text = PriceCalculator.formatEuro(totalPrice),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = priceColor,
+                            maxLines = 1
+                        )
+                    }
                 }
-                Text(
-                    text = PriceCalculator.formatEuro(totalPrice),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = priceColor
-                )
             }
         }
 
