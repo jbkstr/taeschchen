@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -376,6 +377,7 @@ fun TaeschchenSignTogglePill(
     Box(
         modifier = modifier
             .height(AppDimens.InnerControlSize)
+            .widthIn(min = 48.dp)
             .clip(AppShapes.Inner)
             .background(bgColor)
             .clickable(role = Role.Button, onClick = onToggle)
@@ -389,6 +391,7 @@ fun TaeschchenSignTogglePill(
                 fontFeatureSettings = "tnum"
             ),
             color = fgColor,
+            textAlign = TextAlign.Center,
             maxLines = 1
         )
     }
@@ -572,6 +575,7 @@ fun TaeschchenFieldUnitSuffix(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
         modifier = modifier.padding(end = 8.dp)
     )
 }
@@ -647,6 +651,7 @@ private fun UnitModeSegmentItem(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,
+            textAlign = TextAlign.Center,
             maxLines = 1
         )
     }

@@ -1,6 +1,9 @@
 package com.jbkstr.einkaufsliste.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.LineHeightStyle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.max
@@ -59,5 +62,49 @@ class ThemeContrastTest {
         assertContrastAtLeast("Dark onPrimaryContainer/primaryContainer", c.onPrimaryContainer, c.primaryContainer, 7.0)
         assertContrastAtLeast("Dark onSecondary/secondary", c.onSecondary, c.secondary, 4.5)
         assertContrastAtLeast("Dark onError/error", c.onError, c.error, 4.5)
+    }
+
+    @Test
+    fun allTypographyStylesUseOpticalVerticalCentering() {
+        val t = EinkaufslisteTypography
+        val allStyles = listOf(
+            "displayLarge" to t.displayLarge,
+            "displayMedium" to t.displayMedium,
+            "displaySmall" to t.displaySmall,
+            "headlineLarge" to t.headlineLarge,
+            "headlineMedium" to t.headlineMedium,
+            "headlineSmall" to t.headlineSmall,
+            "titleLarge" to t.titleLarge,
+            "titleMedium" to t.titleMedium,
+            "titleSmall" to t.titleSmall,
+            "bodyLarge" to t.bodyLarge,
+            "bodyMedium" to t.bodyMedium,
+            "bodySmall" to t.bodySmall,
+            "labelLarge" to t.labelLarge,
+            "labelMedium" to t.labelMedium,
+            "labelSmall" to t.labelSmall
+        )
+
+        for ((name, style) in allStyles) {
+            assertEquals("$name must use PlusJakartaSans", PlusJakartaSans, style.fontFamily)
+            val platformStyle = style.platformStyle
+            assertNotNull("$name must define platformStyle", platformStyle)
+            assertEquals(
+                "$name must disable includeFontPadding",
+                false,
+                platformStyle?.paragraphStyle?.includeFontPadding
+            )
+            val lineHeightStyle = style.lineHeightStyle
+            assertNotNull("$name must define lineHeightStyle", lineHeightStyle)
+            assertEquals(
+                "$name must use LineHeightStyle.Trim.None for optical vertical centering",
+                LineHeightStyle.Trim.None,
+                lineHeightStyle?.trim
+            )
+            assertTrue(
+                "$name lineHeight (${style.lineHeight.value}) must exceed natural Plus Jakarta Sans height (${style.fontSize.value * 1.26f})",
+                style.lineHeight.value > style.fontSize.value * 1.26f
+            )
+        }
     }
 }

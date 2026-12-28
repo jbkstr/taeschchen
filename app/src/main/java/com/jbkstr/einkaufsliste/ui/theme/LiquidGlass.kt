@@ -145,9 +145,9 @@ fun LiquidGlassFab(
             .background(fillBrush)
             .border(1.1.dp, rimBrush, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 16.dp),
+            .padding(start = 18.dp, end = 22.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.onSecondary) {
             content()

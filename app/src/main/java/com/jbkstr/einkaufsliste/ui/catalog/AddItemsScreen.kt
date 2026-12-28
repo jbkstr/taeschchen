@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -267,7 +269,7 @@ fun AddItemsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(onClick = addQuickFromQuery)
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -284,7 +286,7 @@ fun AddItemsScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = "„${searchQuery.trim()}“ hinzufügen",
                                 style = MaterialTheme.typography.bodyLarge,
@@ -421,7 +423,10 @@ private fun CatalogItemRow(
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+            ) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.bodyLarge,
@@ -459,6 +464,7 @@ private fun CatalogItemRow(
 
             // Quantity stepper (- / count / +) shown once the item is on the list
             if (activeListItem != null) {
+                Spacer(modifier = Modifier.width(10.dp))
                 Row(
                     modifier = Modifier
                         .clip(AppShapes.Pill)
@@ -491,7 +497,11 @@ private fun CatalogItemRow(
                             fontFeatureSettings = "tnum"
                         ),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .widthIn(min = 24.dp)
+                            .padding(horizontal = 4.dp)
                     )
 
                     IconButton(
