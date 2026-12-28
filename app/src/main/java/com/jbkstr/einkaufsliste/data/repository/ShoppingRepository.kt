@@ -3,9 +3,13 @@ package com.jbkstr.einkaufsliste.data.repository
 import com.jbkstr.einkaufsliste.data.backup.BackupData
 import com.jbkstr.einkaufsliste.data.backup.BackupImportMode
 import com.jbkstr.einkaufsliste.data.backup.BackupListEntry
+import com.jbkstr.einkaufsliste.data.backup.BackupSavedListEntry
 import com.jbkstr.einkaufsliste.data.backup.BackupSerializer
 import com.jbkstr.einkaufsliste.data.local.CatalogItemEntity
 import com.jbkstr.einkaufsliste.data.local.PositionLearner
+import com.jbkstr.einkaufsliste.data.local.SavedListEntity
+import com.jbkstr.einkaufsliste.data.local.SavedListItemEntity
+import com.jbkstr.einkaufsliste.data.local.SavedListWithItems
 import com.jbkstr.einkaufsliste.data.local.ShoppingDao
 import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.local.ShoppingListEntity
@@ -25,6 +29,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
     fun observeCatalogFrequent(): Flow<List<CatalogItemEntity>> = dao.observeCatalogFrequent()
 
     fun observeCatalogRecent(): Flow<List<CatalogItemEntity>> = dao.observeCatalogRecent()
+
+    fun observeSavedListsWithItems(): Flow<List<SavedListWithItems>> = dao.observeSavedListsWithItems()
 
     suspend fun createList(name: String): Long {
         val trimmed = name.trim()
@@ -241,6 +247,180 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         dao.touchList(item.listId)
     }
 
+    /**
+     * Marks or unmarks all items in a list and returns the items whose checked state actually
+     * changed (in their previous state) so the caller can provide exact Undo support.
+     */
+    suspend fun setAllItemsChecked(listId: Long, checked: Boolean): List<ShoppingItemEntity> {
+        val current = dao.getItemsForListOnce(listId)
+        val changed = current.filter { it.isChecked != checked }
+        if (changed.isEmpty()) return emptyList()
+
+        dao.setAllItemsChecked(listId, checked)
+        dao.touchList(listId)
+
+        val delta = if (checked) 1 else -1
+        for (item in changed) {
+            recordPurchaseDelta(
+                name = item.name,
+                unitPrice = item.unitPrice,
+                discountPercent = item.discountPercent,
+                isByWeight = item.isByWeight,
+                delta = delta
+            )
+        }
+        return changed
+    }
+
+    /**
+     * Restores the previous checked states of items modified by a bulk check/uncheck action.
+     */
+    suspend fun restoreItemsCheckedState(listId: Long, previousItems: List<ShoppingItemEntity>) {
+        if (previousItems.isEmpty()) return
+        for (item in previousItems) {
+            dao.setItemChecked(item.id, item.isChecked)
+            recordPurchaseDelta(
+                name = item.name,
+                unitPrice = item.unitPrice,
+                discountPercent = item.discountPercent,
+                isByWeight = item.isByWeight,
+                delta = if (item.isChecked) 1 else -1
+            )
+        }
+        dao.touchList(listId)
+    }
+
+    /**
+     * Clears all unit prices on a list (leaving catalog history intact) and returns the snapshot
+     * of items that previously had a price for Undo support.
+     */
+    suspend fun clearAllPricesInList(listId: Long): List<ShoppingItemEntity> {
+        val withPrices = dao.getItemsForListOnce(listId).filter { it.unitPrice != null }
+        if (withPrices.isEmpty()) return emptyList()
+        dao.clearAllPricesInList(listId)
+        dao.touchList(listId)
+        return withPrices
+    }
+
+    /**
+     * Restores previously cleared unit prices on items still present in the list.
+     */
+    suspend fun restoreItemPrices(listId: Long, previousItems: List<ShoppingItemEntity>) {
+        if (previousItems.isEmpty()) return
+        val currentById = dao.getItemsForListOnce(listId).associateBy { it.id }
+        val toRestore = previousItems.mapNotNull { prev ->
+            currentById[prev.id]?.copy(unitPrice = prev.unitPrice)
+        }
+        if (toRestore.isNotEmpty()) {
+            dao.updateItems(toRestore)
+            dao.touchList(listId)
+        }
+    }
+
+    /**
+     * Removes all items from a list (leaving the list itself and catalog history intact) and
+     * returns the deleted snapshot for Undo support.
+     */
+    suspend fun deleteAllItemsInList(listId: Long): List<ShoppingItemEntity> {
+        val current = dao.getItemsForListOnce(listId)
+        if (current.isEmpty()) return emptyList()
+        dao.deleteAllItemsInList(listId)
+        dao.touchList(listId)
+        return current
+    }
+
+    suspend fun restoreItems(listId: Long, items: List<ShoppingItemEntity>) {
+        if (items.isEmpty()) return
+        dao.insertItems(items)
+        dao.touchList(listId)
+    }
+
+    // --- Saved lists ---
+
+    /**
+     * Saves an independent snapshot of an existing shopping list and all of its items so it can
+     * be viewed and re-loaded later from Settings.
+     */
+    suspend fun saveListSnapshot(listId: Long, savedName: String): Long {
+        val trimmed = savedName.trim()
+        require(trimmed.isNotEmpty())
+        val items = dao.getItemsForListOnce(listId)
+        val now = System.currentTimeMillis()
+        val savedItems = items.map { item ->
+            SavedListItemEntity(
+                savedListId = 0L,
+                name = item.name,
+                quantity = item.quantity,
+                unitPrice = item.unitPrice,
+                discountPercent = item.discountPercent,
+                isChecked = item.isChecked,
+                isByWeight = item.isByWeight,
+                sortOrder = item.sortOrder,
+                hasPreferredPosition = item.hasPreferredPosition,
+                createdAt = item.createdAt
+            )
+        }
+        return dao.saveListWithItems(
+            list = SavedListEntity(name = trimmed, savedAt = now),
+            items = savedItems
+        )
+    }
+
+    suspend fun renameSavedList(savedListId: Long, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        dao.renameSavedList(savedListId, trimmed)
+    }
+
+    suspend fun deleteSavedList(savedListId: Long) {
+        dao.deleteSavedListById(savedListId)
+    }
+
+    /**
+     * Creates a new active shopping list from a saved list snapshot, resetting checked states so
+     * the list is ready for a fresh shopping trip while preserving prices, discounts, weights, and
+     * learned supermarket aisle positions.
+     */
+    suspend fun createShoppingListFromSaved(savedListId: Long): Long? {
+        val saved = dao.getSavedListWithItemsById(savedListId) ?: return null
+        val now = System.currentTimeMillis()
+        val newListId = dao.insertList(
+            ShoppingListEntity(
+                name = saved.list.name,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        if (saved.items.isNotEmpty()) {
+            val orderedSavedItems = saved.items.sortedWith(
+                compareByDescending<SavedListItemEntity> { it.hasPreferredPosition }
+                    .thenBy { it.sortOrder }
+                    .thenBy { it.createdAt }
+                    .thenBy { it.id }
+            )
+            val restoredItems = orderedSavedItems.mapIndexed { index, item ->
+                val catalog = dao.findCatalogByNormalizedName(normalizeName(item.name))
+                val learnedPos = catalog?.preferredPosition
+                val resolvedSortOrder = learnedPos ?: if (item.hasPreferredPosition) item.sortOrder else 0.0
+                val resolvedHasPosition = learnedPos != null || item.hasPreferredPosition
+                ShoppingItemEntity(
+                    listId = newListId,
+                    name = item.name,
+                    quantity = item.quantity.coerceAtLeast(0.001),
+                    unitPrice = item.unitPrice,
+                    discountPercent = item.discountPercent.coerceIn(0.0, 100.0),
+                    isChecked = false,
+                    isByWeight = item.isByWeight,
+                    sortOrder = resolvedSortOrder,
+                    hasPreferredPosition = resolvedHasPosition,
+                    createdAt = now + index
+                )
+            }
+            dao.insertItems(restoredItems)
+        }
+        return newListId
+    }
+
     suspend fun updateCatalogItem(
         item: CatalogItemEntity,
         newName: String,
@@ -286,6 +466,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         val lists = dao.getAllLists()
         val itemsByListId = dao.getAllItems().groupBy { it.listId }
         val catalogItems = dao.getAllCatalogItems()
+        val savedLists = dao.getAllSavedLists()
+        val savedItemsByListId = dao.getAllSavedListItems().groupBy { it.savedListId }
 
         val listEntries = lists.map { list ->
             BackupListEntry(
@@ -294,11 +476,19 @@ class ShoppingRepository(private val dao: ShoppingDao) {
             )
         }
 
+        val savedListEntries = savedLists.map { saved ->
+            BackupSavedListEntry(
+                list = saved,
+                items = savedItemsByListId[saved.id].orEmpty()
+            )
+        }
+
         return BackupData(
             schemaVersion = BackupSerializer.CURRENT_SCHEMA_VERSION,
             exportedAt = System.currentTimeMillis(),
             lists = listEntries,
-            catalogItems = catalogItems
+            catalogItems = catalogItems,
+            savedLists = savedListEntries
         )
     }
 
@@ -306,9 +496,10 @@ class ShoppingRepository(private val dao: ShoppingDao) {
 
     suspend fun importBackup(data: BackupData, mode: BackupImportMode) {
         val pairs = data.lists.map { it.list to it.items }
+        val savedPairs = data.savedLists.map { it.list to it.items }
         when (mode) {
-            BackupImportMode.REPLACE -> dao.replaceAllFromBackup(pairs, data.catalogItems)
-            BackupImportMode.MERGE -> dao.mergeFromBackup(pairs, data.catalogItems)
+            BackupImportMode.REPLACE -> dao.replaceAllFromBackup(pairs, data.catalogItems, savedPairs)
+            BackupImportMode.MERGE -> dao.mergeFromBackup(pairs, data.catalogItems, savedPairs)
         }
     }
 

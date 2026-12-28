@@ -35,6 +35,7 @@ import com.jbkstr.einkaufsliste.ui.about.AboutScreen
 import com.jbkstr.einkaufsliste.ui.catalog.AddItemsScreen
 import com.jbkstr.einkaufsliste.ui.detail.ListDetailScreen
 import com.jbkstr.einkaufsliste.ui.overview.ListsOverviewScreen
+import com.jbkstr.einkaufsliste.ui.settings.SavedListsScreen
 import com.jbkstr.einkaufsliste.ui.settings.SettingsScreen
 import com.jbkstr.einkaufsliste.ui.theme.EinkaufslisteTheme
 import kotlinx.coroutines.launch
@@ -157,7 +158,20 @@ private fun EinkaufslisteNavHost(
                 themeMode = themeMode,
                 repository = app.repository,
                 onChangeThemeMode = onChangeThemeMode,
+                onOpenSavedLists = { navController.navigate("savedLists") },
                 onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("savedLists") {
+            SavedListsScreen(
+                repository = app.repository,
+                onBack = { navController.popBackStack() },
+                onOpenCreatedList = { newListId ->
+                    navController.navigate("list/$newListId") {
+                        popUpTo("overview") { inclusive = false }
+                    }
+                }
             )
         }
 

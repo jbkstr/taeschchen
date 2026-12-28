@@ -1,9 +1,11 @@
 package com.jbkstr.einkaufsliste.data.local
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 
 @Entity(tableName = "shopping_lists")
 data class ShoppingListEntity(
@@ -57,6 +59,50 @@ data class CatalogItemEntity(
     val purchaseCount: Int = 0,
     val preferredPosition: Double? = null,
     val lastUsedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "saved_lists")
+data class SavedListEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val name: String,
+    val savedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "saved_list_items",
+    foreignKeys = [
+        ForeignKey(
+            entity = SavedListEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["savedListId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("savedListId")]
+)
+data class SavedListItemEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val savedListId: Long,
+    val name: String,
+    val quantity: Double = 1.0,
+    val unitPrice: Double? = null,
+    val discountPercent: Double = 0.0,
+    val isChecked: Boolean = false,
+    val isByWeight: Boolean = false,
+    val sortOrder: Double = 0.0,
+    val hasPreferredPosition: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class SavedListWithItems(
+    @Embedded val list: SavedListEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "savedListId"
+    )
+    val items: List<SavedListItemEntity>
 )
 
 data class ShoppingListSummary(

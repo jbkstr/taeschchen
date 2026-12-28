@@ -88,6 +88,70 @@ interface ShoppingDao {
     @Query("UPDATE shopping_items SET isChecked = :isChecked WHERE id = :itemId")
     suspend fun setItemChecked(itemId: Long, isChecked: Boolean)
 
+    @Query(
+        """
+        SELECT * FROM shopping_items
+        WHERE listId = :listId
+        ORDER BY isChecked ASC, hasPreferredPosition DESC, sortOrder ASC, createdAt ASC
+        """
+    )
+    suspend fun getItemsForListOnce(listId: Long): List<ShoppingItemEntity>
+
+    @Query("UPDATE shopping_items SET isChecked = :isChecked WHERE listId = :listId")
+    suspend fun setAllItemsChecked(listId: Long, isChecked: Boolean)
+
+    @Query("UPDATE shopping_items SET unitPrice = NULL WHERE listId = :listId")
+    suspend fun clearAllPricesInList(listId: Long)
+
+    @Query("DELETE FROM shopping_items WHERE listId = :listId")
+    suspend fun deleteAllItemsInList(listId: Long)
+
+    // --- Saved lists ---
+
+    @Transaction
+    @Query("SELECT * FROM saved_lists ORDER BY savedAt DESC, id DESC")
+    fun observeSavedListsWithItems(): Flow<List<SavedListWithItems>>
+
+    @Transaction
+    @Query("SELECT * FROM saved_lists WHERE id = :savedListId")
+    suspend fun getSavedListWithItemsById(savedListId: Long): SavedListWithItems?
+
+    @Query("SELECT * FROM saved_lists ORDER BY savedAt ASC, id ASC")
+    suspend fun getAllSavedLists(): List<SavedListEntity>
+
+    @Query("SELECT * FROM saved_list_items ORDER BY savedListId ASC, id ASC")
+    suspend fun getAllSavedListItems(): List<SavedListItemEntity>
+
+    @Insert
+    suspend fun insertSavedList(list: SavedListEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSavedListItems(items: List<SavedListItemEntity>)
+
+    @Query("UPDATE saved_lists SET name = :name WHERE id = :savedListId")
+    suspend fun renameSavedList(savedListId: Long, name: String)
+
+    @Query("DELETE FROM saved_lists WHERE id = :savedListId")
+    suspend fun deleteSavedListById(savedListId: Long)
+
+    @Query("DELETE FROM saved_list_items")
+    suspend fun deleteAllSavedListItems()
+
+    @Query("DELETE FROM saved_lists")
+    suspend fun deleteAllSavedLists()
+
+    @Transaction
+    suspend fun saveListWithItems(
+        list: SavedListEntity,
+        items: List<SavedListItemEntity>
+    ): Long {
+        val savedListId = insertSavedList(list.copy(id = 0L))
+        if (items.isNotEmpty()) {
+            insertSavedListItems(items.map { it.copy(id = 0L, savedListId = savedListId) })
+        }
+        return savedListId
+    }
+
     // --- Local item & price catalog ---
 
     @Query(
@@ -148,11 +212,14 @@ interface ShoppingDao {
     @Transaction
     suspend fun replaceAllFromBackup(
         listsWithItems: List<Pair<ShoppingListEntity, List<ShoppingItemEntity>>>,
-        catalogItems: List<CatalogItemEntity>
+        catalogItems: List<CatalogItemEntity>,
+        savedListsWithItems: List<Pair<SavedListEntity, List<SavedListItemEntity>>> = emptyList()
     ) {
         deleteAllItems()
         deleteAllLists()
         deleteAllCatalogItems()
+        deleteAllSavedListItems()
+        deleteAllSavedLists()
 
         for ((list, items) in listsWithItems) {
             val newListId = insertList(list.copy(id = 0L))
@@ -164,12 +231,20 @@ interface ShoppingDao {
         if (catalogItems.isNotEmpty()) {
             upsertCatalogItems(catalogItems.map { it.copy(id = 0L) })
         }
+
+        for ((savedList, savedItems) in savedListsWithItems) {
+            val newSavedListId = insertSavedList(savedList.copy(id = 0L))
+            if (savedItems.isNotEmpty()) {
+                insertSavedListItems(savedItems.map { it.copy(id = 0L, savedListId = newSavedListId) })
+            }
+        }
     }
 
     @Transaction
     suspend fun mergeFromBackup(
         listsWithItems: List<Pair<ShoppingListEntity, List<ShoppingItemEntity>>>,
-        catalogItems: List<CatalogItemEntity>
+        catalogItems: List<CatalogItemEntity>,
+        savedListsWithItems: List<Pair<SavedListEntity, List<SavedListItemEntity>>> = emptyList()
     ) {
         for ((list, items) in listsWithItems) {
             val newListId = insertList(list.copy(id = 0L))
@@ -208,6 +283,20 @@ interface ShoppingDao {
                         lastUsedAt = maxOf(existing.lastUsedAt, incoming.lastUsedAt)
                     )
                 )
+            }
+        }
+
+        val existingSavedKeys = getAllSavedLists()
+            .mapTo(HashSet()) { it.name to it.savedAt }
+        for ((savedList, savedItems) in savedListsWithItems) {
+            val key = savedList.name to savedList.savedAt
+            if (existingSavedKeys.add(key)) {
+                val newSavedListId = insertSavedList(savedList.copy(id = 0L))
+                if (savedItems.isNotEmpty()) {
+                    insertSavedListItems(
+                        savedItems.map { it.copy(id = 0L, savedListId = newSavedListId) }
+                    )
+                }
             }
         }
     }

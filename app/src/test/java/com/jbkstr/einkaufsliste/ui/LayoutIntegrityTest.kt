@@ -16,6 +16,7 @@ import com.jbkstr.einkaufsliste.ui.about.AboutScreen
 import com.jbkstr.einkaufsliste.ui.catalog.AddItemsScreen
 import com.jbkstr.einkaufsliste.ui.detail.ListDetailScreen
 import com.jbkstr.einkaufsliste.ui.overview.ListsOverviewScreen
+import com.jbkstr.einkaufsliste.ui.settings.SavedListsScreen
 import com.jbkstr.einkaufsliste.ui.settings.SettingsScreen
 import com.jbkstr.einkaufsliste.ui.theme.EinkaufslisteTheme
 import kotlinx.coroutines.flow.first
@@ -137,11 +138,13 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Rabatt -20%").assertIsDisplayed()
         composeRule.onNodeWithText("Flaschenpfand").assertIsDisplayed()
 
-        // Open edit sheet and verify count -> kg toggle behavior
+        // Open edit sheet and verify unit price auto-focus & count -> kg toggle behavior
         composeRule.onNodeWithText("Bananen").performClick()
+        composeRule.mainClock.advanceTimeBy(250)
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Einzelpreis (€)").assertIsDisplayed()
+        composeRule.onNodeWithText("2,00").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Weniger").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Mehr").assertIsDisplayed()
         // No discount presets present
@@ -155,6 +158,40 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Gewicht (kg)").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Weniger").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Mehr").assertDoesNotExist()
+    }
+
+    @Test
+    fun listDetailScreenOptionsMenuExposesAllBulkAndSaveActions() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.49)
+            val first = repository.observeItemsForList(id).first().first()
+            repository.setItemChecked(first, true)
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Listen-Optionen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Listen-Optionen").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Alle Artikel markieren").assertIsDisplayed()
+        composeRule.onNodeWithText("Alle Haken entfernen").assertIsDisplayed()
+        composeRule.onNodeWithText("Liste speichern").assertIsDisplayed()
+        composeRule.onNodeWithText("Alle Preise löschen").assertIsDisplayed()
+        composeRule.onNodeWithText("Alle Artikel löschen").assertIsDisplayed()
     }
 
     @Test
@@ -246,9 +283,41 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Systemstandard").assertIsDisplayed()
         composeRule.onNodeWithText("Hell").assertIsDisplayed()
         composeRule.onNodeWithText("Dunkel").assertIsDisplayed()
+        composeRule.onNodeWithText("Gespeicherte Listen").assertIsDisplayed()
         composeRule.onNodeWithText("Datensicherung").assertIsDisplayed()
         composeRule.onNodeWithText("Sicherung erstellen").assertIsDisplayed()
         composeRule.onNodeWithText("Sicherung importieren").assertIsDisplayed()
+    }
+
+    @Test
+    fun savedListsScreenRendersSavedListAndPreviewSheet() {
+        runBlocking {
+            val id = repository.createList("Wocheneinkauf")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.49)
+            repository.saveListSnapshot(id, "Standard-Woche")
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                SavedListsScreen(
+                    repository = repository,
+                    onBack = {},
+                    onOpenCreatedList = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Gespeicherte Listen").assertIsDisplayed()
+        composeRule.onNodeWithText("Standard-Woche").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Standard-Woche").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Bananen").assertIsDisplayed()
+        composeRule.onNodeWithText("Hafermilch").assertIsDisplayed()
+        composeRule.onNodeWithText("Als Einkaufsliste laden").assertIsDisplayed()
     }
 
     @Test

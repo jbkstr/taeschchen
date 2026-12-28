@@ -26,16 +26,26 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.MoneyOff
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,18 +79,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +109,7 @@ import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -145,6 +162,22 @@ fun ListDetailScreen(
     val currentUncheckedFromDb by rememberUpdatedState(uncheckedFromDb)
 
     var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showConfirmDeleteAllItems by remember { mutableStateOf(false) }
+    var showConfirmClearPrices by remember { mutableStateOf(false) }
+    var showSaveListDialog by remember { mutableStateOf(false) }
+
+    val hasAnyPrices = remember(items) { items.any { it.unitPrice != null } }
+
+    fun showInfoSnackbar(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
 
     fun showUndoSnackbar(message: String, onUndo: suspend () -> Unit) {
         scope.launch {
@@ -204,6 +237,120 @@ fun ListDetailScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Listen-Optionen",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Alle Artikel markieren") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.DoneAll, contentDescription = null)
+                                },
+                                enabled = uncheckedFromDb.isNotEmpty(),
+                                onClick = {
+                                    menuExpanded = false
+                                    scope.launch {
+                                        val changed = repository.setAllItemsChecked(listId, true)
+                                        if (changed.isNotEmpty()) {
+                                            showUndoSnackbar("Alle Artikel markiert") {
+                                                repository.restoreItemsCheckedState(listId, changed)
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Alle Haken entfernen") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.RemoveDone, contentDescription = null)
+                                },
+                                enabled = checkedItems.isNotEmpty(),
+                                onClick = {
+                                    menuExpanded = false
+                                    scope.launch {
+                                        val changed = repository.setAllItemsChecked(listId, false)
+                                        if (changed.isNotEmpty()) {
+                                            showUndoSnackbar("Alle Haken entfernt") {
+                                                repository.restoreItemsCheckedState(listId, changed)
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Liste speichern") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = null)
+                                },
+                                enabled = items.isNotEmpty(),
+                                onClick = {
+                                    menuExpanded = false
+                                    showSaveListDialog = true
+                                }
+                            )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("Alle Preise löschen") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.MoneyOff, contentDescription = null)
+                                },
+                                enabled = hasAnyPrices,
+                                onClick = {
+                                    menuExpanded = false
+                                    showConfirmClearPrices = true
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Alle Artikel löschen",
+                                        color = if (items.isNotEmpty()) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = if (items.isNotEmpty()) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                        }
+                                    )
+                                },
+                                enabled = items.isNotEmpty(),
+                                onClick = {
+                                    menuExpanded = false
+                                    showConfirmDeleteAllItems = true
+                                }
+                            )
+                        }
+                    }
                 }
 
                 // Permanently visible price summary bar
@@ -466,6 +613,96 @@ fun ListDetailScreen(
                     repository.deleteItem(toDelete)
                     showUndoSnackbar("„${toDelete.name}“ gelöscht") {
                         repository.restoreItem(toDelete)
+                    }
+                }
+            }
+        )
+    }
+
+    if (showConfirmClearPrices) {
+        AlertDialog(
+            onDismissRequest = { showConfirmClearPrices = false },
+            title = { Text("Alle Preise löschen?") },
+            text = {
+                Text("Alle eingetragenen Preise in dieser Liste werden entfernt. Dein Artikel-Verlauf bleibt erhalten.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmClearPrices = false
+                        scope.launch {
+                            val previous = repository.clearAllPricesInList(listId)
+                            if (previous.isNotEmpty()) {
+                                showUndoSnackbar("Alle Preise gelöscht") {
+                                    repository.restoreItemPrices(listId, previous)
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Löschen")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmClearPrices = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+    }
+
+    if (showConfirmDeleteAllItems) {
+        val listName = list?.name ?: "dieser Liste"
+        AlertDialog(
+            onDismissRequest = { showConfirmDeleteAllItems = false },
+            title = { Text("Alle Artikel löschen?") },
+            text = {
+                Text("Alle Artikel in „$listName“ werden entfernt. Dein Artikel-Verlauf bleibt erhalten.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmDeleteAllItems = false
+                        scope.launch {
+                            val deleted = repository.deleteAllItemsInList(listId)
+                            if (deleted.isNotEmpty()) {
+                                showUndoSnackbar("Alle Artikel gelöscht") {
+                                    repository.restoreItems(listId, deleted)
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Löschen")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDeleteAllItems = false }) {
+                    Text("Abbrechen")
+                }
+            }
+        )
+    }
+
+    if (showSaveListDialog) {
+        SaveListDialog(
+            initialName = list?.name ?: "Einkaufsliste",
+            onDismiss = { showSaveListDialog = false },
+            onConfirm = { savedName ->
+                showSaveListDialog = false
+                scope.launch {
+                    val trimmed = savedName.trim()
+                    if (trimmed.isNotEmpty()) {
+                        repository.saveListSnapshot(listId = listId, savedName = trimmed)
+                        showInfoSnackbar("Liste „$trimmed“ gespeichert")
                     }
                 }
             }
@@ -817,9 +1054,15 @@ private fun EditItemBottomSheet(
     var name by remember { mutableStateOf(item.name) }
     var isByWeight by remember { mutableStateOf(item.isByWeight) }
     var quantityText by remember { mutableStateOf(PriceCalculator.formatQuantity(item.quantity)) }
-    var unitPriceText by remember {
+    val initialPriceText = remember(item.id, item.unitPrice) {
+        item.unitPrice?.let { String.format(Locale.GERMANY, "%.2f", it) } ?: ""
+    }
+    var unitPriceValue by remember(item.id) {
         mutableStateOf(
-            item.unitPrice?.let { String.format(Locale.GERMANY, "%.2f", it) } ?: ""
+            TextFieldValue(
+                text = initialPriceText,
+                selection = TextRange(0, initialPriceText.length)
+            )
         )
     }
     var discountText by remember {
@@ -828,10 +1071,33 @@ private fun EditItemBottomSheet(
         )
     }
 
+    val priceFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(item.id) {
+        delay(150)
+        runCatching { priceFocusRequester.requestFocus() }
+        keyboardController?.show()
+    }
+
     val parsedQty = (PriceCalculator.parseGermanDecimal(quantityText) ?: 1.0).coerceAtLeast(0.001)
-    val parsedPrice = PriceCalculator.parseGermanDecimal(unitPriceText)
+    val parsedPrice = PriceCalculator.parseGermanDecimal(unitPriceValue.text)
     val parsedDiscount = (PriceCalculator.parseGermanDecimal(discountText) ?: 0.0).coerceIn(0.0, 100.0)
     val previewTotal = PriceCalculator.calculateItemTotal(parsedPrice, parsedQty, parsedDiscount)
+
+    val submitSave = {
+        if (name.isNotBlank()) {
+            onSave(
+                item.copy(
+                    name = name.trim(),
+                    quantity = parsedQty,
+                    unitPrice = parsedPrice,
+                    discountPercent = parsedDiscount,
+                    isByWeight = isByWeight
+                )
+            )
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -874,7 +1140,7 @@ private fun EditItemBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Unit / per-kg price input + sign toggle (+/-) for deposits & coupons
+            // Unit / per-kg price input (auto-focused on open) + sign toggle (+/-) for deposits & coupons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -882,24 +1148,29 @@ private fun EditItemBottomSheet(
             ) {
                 OutlinedButton(
                     onClick = {
-                        unitPriceText = if (unitPriceText.startsWith("-")) {
-                            unitPriceText.removePrefix("-")
+                        val currentText = unitPriceValue.text
+                        val nextText = if (currentText.startsWith("-")) {
+                            currentText.removePrefix("-")
                         } else {
-                            "-$unitPriceText"
+                            "-$currentText"
                         }
+                        unitPriceValue = TextFieldValue(
+                            text = nextText,
+                            selection = TextRange(nextText.length)
+                        )
                     },
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
                 ) {
                     Text(
-                        text = if (unitPriceText.startsWith("-")) "−" else "+/−",
+                        text = if (unitPriceValue.text.startsWith("-")) "−" else "+/−",
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
 
                 OutlinedTextField(
-                    value = unitPriceText,
-                    onValueChange = { unitPriceText = it },
+                    value = unitPriceValue,
+                    onValueChange = { unitPriceValue = it },
                     label = {
                         Text(if (isByWeight) "KG-Preis (€/kg)" else "Einzelpreis (€)")
                     },
@@ -908,8 +1179,14 @@ private fun EditItemBottomSheet(
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submitSave() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(priceFocusRequester)
                 )
             }
 
@@ -1024,19 +1301,7 @@ private fun EditItemBottomSheet(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    onClick = {
-                        if (name.isNotBlank()) {
-                            onSave(
-                                item.copy(
-                                    name = name.trim(),
-                                    quantity = parsedQty,
-                                    unitPrice = parsedPrice,
-                                    discountPercent = parsedDiscount,
-                                    isByWeight = isByWeight
-                                )
-                            )
-                        }
-                    },
+                    onClick = submitSave,
                     enabled = name.isNotBlank()
                 ) {
                     Text("Speichern")
@@ -1044,6 +1309,79 @@ private fun EditItemBottomSheet(
             }
         }
     }
+}
+
+@Composable
+private fun SaveListDialog(
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var nameValue by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = initialName,
+                selection = TextRange(0, initialName.length)
+            )
+        )
+    }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(Unit) {
+        delay(120)
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+
+    val submit = {
+        val trimmed = nameValue.text.trim()
+        if (trimmed.isNotEmpty()) {
+            onConfirm(trimmed)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Liste speichern") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Die gespeicherte Liste bleibt in den Einstellungen abrufbar und kann jederzeit als neue Einkaufsliste geladen werden.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = nameValue,
+                    onValueChange = { nameValue = it },
+                    label = { Text("Name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = submit,
+                enabled = nameValue.text.isNotBlank()
+            ) {
+                Text("Speichern")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Abbrechen")
+            }
+        }
+    )
 }
 
 @Composable

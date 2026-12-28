@@ -1,6 +1,8 @@
 package com.jbkstr.einkaufsliste.data.backup
 
 import com.jbkstr.einkaufsliste.data.local.CatalogItemEntity
+import com.jbkstr.einkaufsliste.data.local.SavedListEntity
+import com.jbkstr.einkaufsliste.data.local.SavedListItemEntity
 import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.local.ShoppingListEntity
 import org.junit.Assert.assertEquals
@@ -212,5 +214,82 @@ class BackupSerializerTest {
         assertEquals(4, milk.purchaseCount)
         assertEquals(500.0, milk.preferredPosition!!, 0.0001)
         assertEquals(2000L, milk.lastUsedAt)
+    }
+
+    @Test
+    fun roundTripPreservesSavedListsAndImportsLegacyV1Backups() {
+        val original = BackupData(
+            schemaVersion = BackupSerializer.CURRENT_SCHEMA_VERSION,
+            exportedAt = 1_735_362_000_000L,
+            lists = emptyList(),
+            catalogItems = emptyList(),
+            savedLists = listOf(
+                BackupSavedListEntry(
+                    list = SavedListEntity(
+                        id = 3L,
+                        name = "Grillabend Vorlage",
+                        savedAt = 1_735_361_900_000L
+                    ),
+                    items = listOf(
+                        SavedListItemEntity(
+                            id = 1L,
+                            savedListId = 3L,
+                            name = "Tomaten",
+                            quantity = 0.8,
+                            unitPrice = 3.99,
+                            discountPercent = 10.0,
+                            isChecked = false,
+                            isByWeight = true,
+                            sortOrder = 1000.0,
+                            hasPreferredPosition = true,
+                            createdAt = 1_735_361_800_000L
+                        ),
+                        SavedListItemEntity(
+                            id = 2L,
+                            savedListId = 3L,
+                            name = "Pfand",
+                            quantity = 2.0,
+                            unitPrice = -0.25,
+                            discountPercent = 0.0,
+                            isChecked = true,
+                            isByWeight = false,
+                            sortOrder = 0.0,
+                            hasPreferredPosition = false,
+                            createdAt = 1_735_361_850_000L
+                        )
+                    )
+                )
+            )
+        )
+
+        val json = BackupSerializer.toJson(original)
+        val restored = BackupSerializer.fromJson(json)
+
+        assertEquals(1, restored.savedListCount)
+        val restoredSaved = restored.savedLists.first()
+        assertEquals("Grillabend Vorlage", restoredSaved.list.name)
+        assertEquals(1_735_361_900_000L, restoredSaved.list.savedAt)
+        assertEquals(2, restoredSaved.items.size)
+        assertEquals("Tomaten", restoredSaved.items[0].name)
+        assertEquals(0.8, restoredSaved.items[0].quantity, 0.0001)
+        assertEquals(3.99, restoredSaved.items[0].unitPrice!!, 0.0001)
+        assertEquals(10.0, restoredSaved.items[0].discountPercent, 0.0001)
+        assertTrue(restoredSaved.items[0].isByWeight)
+        assertEquals(-0.25, restoredSaved.items[1].unitPrice!!, 0.0001)
+        assertTrue(restoredSaved.items[1].isChecked)
+
+        // Legacy v1 backup JSON (without savedLists key) still imports cleanly
+        val legacyV1 = """
+            {
+              "app": "Täschchen",
+              "schemaVersion": 1,
+              "exportedAt": 1735361500000,
+              "lists": [],
+              "catalog": []
+            }
+        """.trimIndent()
+        val parsedV1 = BackupSerializer.fromJson(legacyV1)
+        assertEquals(1, parsedV1.schemaVersion)
+        assertEquals(0, parsedV1.savedListCount)
     }
 }

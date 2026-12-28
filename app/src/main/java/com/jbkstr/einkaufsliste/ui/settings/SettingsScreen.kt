@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
@@ -56,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbkstr.einkaufsliste.data.backup.BackupData
 import com.jbkstr.einkaufsliste.data.backup.BackupFormatException
 import com.jbkstr.einkaufsliste.data.backup.BackupImportMode
@@ -76,11 +79,14 @@ fun SettingsScreen(
     themeMode: ThemeMode,
     repository: ShoppingRepository,
     onChangeThemeMode: (ThemeMode) -> Unit,
+    onOpenSavedLists: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val savedLists by repository.observeSavedListsWithItems()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     var isBusy by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<BackupData?>(null) }
@@ -226,6 +232,33 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
+                text = "Listen",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+
+            LiquidGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                elevation = 4.dp
+            ) {
+                val savedSubtitle = when (savedLists.size) {
+                    0 -> "Noch keine Listen gespeichert"
+                    1 -> "1 gespeicherte Liste abrufen"
+                    else -> "${savedLists.size} gespeicherte Listen abrufen"
+                }
+                NavigationActionRow(
+                    title = "Gespeicherte Listen",
+                    subtitle = savedSubtitle,
+                    icon = Icons.Rounded.Bookmarks,
+                    onClick = onOpenSavedLists
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
                 text = "Datensicherung",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -240,7 +273,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     BackupActionRow(
                         title = "Sicherung erstellen",
-                        subtitle = "Listen, Artikel, Preise, Positionen & Verlauf lokal sichern",
+                        subtitle = "Aktive & gespeicherte Listen, Artikel, Preise & Verlauf lokal sichern",
                         icon = Icons.Rounded.SaveAlt,
                         enabled = !isBusy,
                         onClick = {
@@ -265,7 +298,7 @@ fun SettingsScreen(
             }
 
             Text(
-                text = "Enthält alle Listen, eingegebenen Artikel, gespeicherte Preise, gelernte Positionen sowie die Tabs Häufig und Aktuell.",
+                text = "Enthält alle aktiven und gespeicherten Listen, eingegebenen Artikel, gespeicherte Preise, gelernte Positionen sowie die Tabs Häufig und Aktuell.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp)
@@ -343,14 +376,14 @@ private fun ImportBackupDialog(
 
                 ImportModeOption(
                     title = "Zusammenführen",
-                    subtitle = "Bestehende Listen behalten, importierte hinzufügen und Verlauf ergänzen",
+                    subtitle = "Bestehende und gespeicherte Listen behalten, importierte hinzufügen und Verlauf ergänzen",
                     selected = selectedMode == BackupImportMode.MERGE,
                     onClick = { selectedMode = BackupImportMode.MERGE }
                 )
 
                 ImportModeOption(
                     title = "Alles ersetzen",
-                    subtitle = "Aktuelle Listen, Artikel und gesamten Verlauf durch die Sicherung ersetzen",
+                    subtitle = "Aktuelle Listen, gespeicherte Listen, Artikel und gesamten Verlauf ersetzen",
                     selected = selectedMode == BackupImportMode.REPLACE,
                     onClick = { selectedMode = BackupImportMode.REPLACE }
                 )
@@ -440,6 +473,61 @@ private fun ImportModeOption(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun NavigationActionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -572,14 +660,33 @@ private fun ThemeOptionRow(
 }
 
 private fun formatCountsShort(backup: BackupData): String {
-    val listsLabel = if (backup.listCount == 1) "1 Liste" else "${backup.listCount} Listen"
-    val catalogLabel = if (backup.catalogCount == 1) "1 Verlaufseintrag" else "${backup.catalogCount} Verlaufseinträge"
-    return "$listsLabel, $catalogLabel"
+    val parts = mutableListOf(
+        if (backup.listCount == 1) "1 Liste" else "${backup.listCount} Listen"
+    )
+    if (backup.savedListCount > 0) {
+        parts.add(
+            if (backup.savedListCount == 1) "1 gespeicherte Liste"
+            else "${backup.savedListCount} gespeicherte Listen"
+        )
+    }
+    parts.add(
+        if (backup.catalogCount == 1) "1 Verlaufseintrag" else "${backup.catalogCount} Verlaufseinträge"
+    )
+    return parts.joinToString(", ")
 }
 
 private fun formatCountsDetailed(backup: BackupData): String {
     val listsLabel = if (backup.listCount == 1) "1 Liste" else "${backup.listCount} Listen"
     val itemsLabel = if (backup.itemCount == 1) "1 Artikel" else "${backup.itemCount} Artikel"
     val catalogLabel = if (backup.catalogCount == 1) "1 Verlaufseintrag" else "${backup.catalogCount} Verlaufseinträge"
-    return "$listsLabel, $itemsLabel und $catalogLabel"
+    return if (backup.savedListCount > 0) {
+        val savedLabel = if (backup.savedListCount == 1) {
+            "1 gespeicherte Liste"
+        } else {
+            "${backup.savedListCount} gespeicherte Listen"
+        }
+        "$listsLabel, $itemsLabel, $savedLabel und $catalogLabel"
+    } else {
+        "$listsLabel, $itemsLabel und $catalogLabel"
+    }
 }

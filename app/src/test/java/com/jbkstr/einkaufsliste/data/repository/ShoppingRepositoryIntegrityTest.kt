@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -240,5 +242,127 @@ class ShoppingRepositoryIntegrityTest {
         } finally {
             targetDb.close()
         }
+    }
+
+    @Test
+    fun bulkListActionsMarkUnmarkClearPricesDeleteAndUndo() = runBlocking {
+        val listId = repository.createList("Wocheneinkauf")
+        repository.addOrIncrementItemInList(listId, "Äpfel", unitPrice = 2.49)
+        repository.addOrIncrementItemInList(listId, "Brot", unitPrice = 3.20)
+        repository.addOrIncrementItemInList(listId, "Milch", unitPrice = 1.39)
+
+        val initial = repository.observeItemsForList(listId).first()
+        repository.setItemChecked(initial.first { it.name == "Äpfel" }, true)
+
+        // Mark all items checked — only Brot & Milch transition from unchecked to checked
+        val markedChanged = repository.setAllItemsChecked(listId, true)
+        assertEquals(2, markedChanged.size)
+        assertTrue(repository.observeItemsForList(listId).first().all { it.isChecked })
+
+        // Undo mark-all restores Brot & Milch to unchecked while keeping Äpfel checked
+        repository.restoreItemsCheckedState(listId, markedChanged)
+        val afterUndoMark = repository.observeItemsForList(listId).first()
+        assertTrue(afterUndoMark.first { it.name == "Äpfel" }.isChecked)
+        assertFalse(afterUndoMark.first { it.name == "Brot" }.isChecked)
+        assertFalse(afterUndoMark.first { it.name == "Milch" }.isChecked)
+
+        // Uncheck all items & verify Undo
+        val unmarkedChanged = repository.setAllItemsChecked(listId, false)
+        assertEquals(1, unmarkedChanged.size)
+        assertTrue(repository.observeItemsForList(listId).first().none { it.isChecked })
+        repository.restoreItemsCheckedState(listId, unmarkedChanged)
+        assertTrue(repository.observeItemsForList(listId).first().first { it.name == "Äpfel" }.isChecked)
+
+        // Clear all prices on list (catalog keeps lastUnitPrice) & Undo
+        val clearedPrices = repository.clearAllPricesInList(listId)
+        assertEquals(3, clearedPrices.size)
+        assertTrue(repository.observeItemsForList(listId).first().all { it.unitPrice == null })
+        val catalogApples = repository.observeCatalogRecent().first().first { it.name == "Äpfel" }
+        assertEquals(2.49, catalogApples.lastUnitPrice!!, 0.0001)
+
+        repository.restoreItemPrices(listId, clearedPrices)
+        assertEquals(
+            2.49,
+            repository.observeItemsForList(listId).first().first { it.name == "Äpfel" }.unitPrice!!,
+            0.0001
+        )
+
+        // Delete all items on list & Undo
+        val deletedItems = repository.deleteAllItemsInList(listId)
+        assertEquals(3, deletedItems.size)
+        assertTrue(repository.observeItemsForList(listId).first().isEmpty())
+
+        repository.restoreItems(listId, deletedItems)
+        assertEquals(3, repository.observeItemsForList(listId).first().size)
+    }
+
+    @Test
+    fun savedListsCanBeSavedRenamedLoadedDeletedAndIncludedInBackups() = runBlocking {
+        val listId = repository.createList("Standard-Einkauf")
+        repository.addOrIncrementItemInList(
+            listId = listId,
+            name = "Bananen",
+            unitPrice = 2.49,
+            discountPercent = 15.0,
+            isByWeight = true
+        )
+        repository.addOrIncrementItemInList(listId = listId, name = "Hafermilch", unitPrice = 1.49)
+        val firstItem = repository.observeItemsForList(listId).first().first { it.name == "Bananen" }
+        repository.setItemChecked(firstItem, true)
+
+        val savedId = repository.saveListSnapshot(listId, "Standard-Einkauf")
+        repository.renameSavedList(savedId, "Wochenvorlage")
+
+        val savedLists = repository.observeSavedListsWithItems().first()
+        assertEquals(1, savedLists.size)
+        assertEquals("Wochenvorlage", savedLists.first().list.name)
+        assertEquals(2, savedLists.first().items.size)
+
+        // Loading saved list creates a fresh active list with unchecked items and intact prices
+        val loadedListId = repository.createShoppingListFromSaved(savedId)!!
+        val loadedItems = repository.observeItemsForList(loadedListId).first()
+        assertEquals(2, loadedItems.size)
+        assertTrue(loadedItems.none { it.isChecked })
+        val loadedBananas = loadedItems.first { it.name == "Bananen" }
+        assertEquals(2.49, loadedBananas.unitPrice!!, 0.0001)
+        assertEquals(15.0, loadedBananas.discountPercent, 0.0001)
+        assertTrue(loadedBananas.isByWeight)
+
+        // Export & restore into a new DB (REPLACE and MERGE)
+        val json = repository.exportBackupJson()
+        val restoredDb = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java
+        )
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val restoredRepo = ShoppingRepository(restoredDb.shoppingDao())
+            val localList = restoredRepo.createList("Lokal")
+            restoredRepo.addOrIncrementItemInList(localList, "Salz")
+            restoredRepo.saveListSnapshot(localList, "Lokale Vorlage")
+
+            // MERGE keeps existing saved list and adds imported saved list without duplicating on re-import
+            restoredRepo.importBackupJson(json, BackupImportMode.MERGE)
+            restoredRepo.importBackupJson(json, BackupImportMode.MERGE)
+            val mergedSaved = restoredRepo.observeSavedListsWithItems().first()
+            assertEquals(2, mergedSaved.size)
+            assertTrue(mergedSaved.any { it.list.name == "Lokale Vorlage" })
+            assertTrue(mergedSaved.any { it.list.name == "Wochenvorlage" })
+
+            // REPLACE replaces all saved lists with only those from backup
+            restoredRepo.importBackupJson(json, BackupImportMode.REPLACE)
+            val replacedSaved = restoredRepo.observeSavedListsWithItems().first()
+            assertEquals(1, replacedSaved.size)
+            assertEquals("Wochenvorlage", replacedSaved.first().list.name)
+            assertEquals(2, replacedSaved.first().items.size)
+        } finally {
+            restoredDb.close()
+        }
+
+        // Delete saved list
+        repository.deleteSavedList(savedId)
+        assertTrue(repository.observeSavedListsWithItems().first().isEmpty())
+        assertNull(repository.createShoppingListFromSaved(savedId))
     }
 }
