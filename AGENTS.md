@@ -2,11 +2,13 @@
 
 This document defines the binding rules, architectural decisions, and quality checks for the Android app **Täschchen** (`https://github.com/jbkstr/taeschchen`).
 
+> **Codebase Map (Token-Efficient Reading)**: Before reading large source files or scanning the codebase broadly, consult [CODEBASE_MAP.md](CODEBASE_MAP.md) to locate the exact files, symbols, and line ranges (`Lstart-Lend`), then read only the relevant sections. Whenever Kotlin files or top-level/member symbols change, run `./scripts/update-codebase-map.py` so the map stays in sync.
+
 ---
 
 ## 1. Language & Repository Hygiene
 
-- **Repository files in English**: All files in the repository—including `README.md`, `AGENTS.md`, `CLAUDE.md`, `PRIVACY.md`, `TERMS.md`, scripts, code comments, KDoc, XML comments, and commit messages—MUST be written in **English**.
+- **Repository files in English**: All files in the repository—including `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEBASE_MAP.md`, `PRIVACY.md`, `TERMS.md`, scripts, code comments, KDoc, XML comments, and commit messages—MUST be written in **English**.
 - **App UI in German**: All user-facing UI strings inside the Android app (`strings.xml`, Compose labels, snackbars, dialogs) remain in **German** (the app is built as a personal German-language shopping list app).
 - **Conversation language**: Communicate with the user in **German**.
 
@@ -61,12 +63,16 @@ This document defines the binding rules, architectural decisions, and quality ch
 Before every commit/push to `main`:
 
 1. **Versioning**: Increment `versionCode` (+1) and `versionName` in `app/build.gradle.kts` for functional or visible app changes.
-2. **Strict static integrity check**:
+2. **Codebase map sync**: If Kotlin files, top-level declarations, or public methods changed, refresh `CODEBASE_MAP.md`:
+   ```bash
+   ./scripts/update-codebase-map.py
+   ```
+3. **Strict static integrity check**:
    ```bash
    ./scripts/verify.sh --strict
    ```
-   Verifies offline permissions, forbidden dependencies, unchanged `applicationId`, Room migrations, bundled fonts & all 15 typography styles, night window theme, legal docs/links, code hygiene, and anti-bloat rules.
-3. **Automated tests & Android Lint** (locally with `--with-gradle` or in GitHub Actions):
+   Verifies offline permissions, forbidden dependencies, unchanged `applicationId`, Room migrations, bundled fonts & all 15 typography styles, night window theme, legal docs/links, `CODEBASE_MAP.md` freshness, code hygiene, and anti-bloat rules.
+4. **Automated tests & Android Lint** (locally with `--with-gradle` or in GitHub Actions):
    ```bash
    ./scripts/verify.sh --strict --with-gradle
    ```
@@ -80,7 +86,7 @@ Before every commit/push to `main`:
    - Database & repository integrity tests (`ShoppingRepositoryIntegrityTest`)
    - Compose layout tests (`LayoutIntegrityTest`)
    - Android Lint (`app/lint.xml`, `abortOnError = true`)
-4. **CI verification**: After pushing to `main`, wait for the GitHub Actions workflow (`.github/workflows/android-build.yml`) and confirm that checks, tests, lint, and the APK artifact (`taeschchen-debug-apk`) all succeed.
+5. **CI verification**: After pushing to `main`, wait for the GitHub Actions workflow (`.github/workflows/android-build.yml`) and confirm that checks, tests, lint, and the APK artifact (`taeschchen-debug-apk`) all succeed.
 
 ---
 

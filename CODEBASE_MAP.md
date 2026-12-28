@@ -1,0 +1,109 @@
+# Codebase Map – Täschchen
+
+Compact navigation index for agents and developers. **Read this file before opening large source files**, then load only the specific line ranges (`Lstart-Lend`) or symbols needed for the task.
+
+- **Main Kotlin package root**: `app/src/main/java/com/jbkstr/einkaufsliste/`
+- **Test Kotlin package root**: `app/src/test/java/com/jbkstr/einkaufsliste/`
+- **Refresh generated index**: `./scripts/update-codebase-map.py` (verified automatically by `./scripts/verify.sh --strict`)
+
+---
+
+## Architecture & Data Flow
+
+```text
+EinkaufslisteApp (DI container: AppDatabase, ShoppingRepository, ThemePreferences)
+  └─ MainActivity (edge-to-edge window background, theme observer, EinkaufslisteNavHost)
+       ├─ ListsOverviewScreen   (lists overview, progress cards, create/rename/delete)
+       ├─ ListDetailScreen      (items list, price bar, swipe, drag&drop, edit bottom sheet)
+       ├─ AddItemsScreen        (quick add + Frequent / Recent catalog tabs & steppers)
+       ├─ SettingsScreen        (theme mode selector, saved lists entry, JSON backup export/import)
+       ├─ SavedListsScreen      (manage & apply reusable saved shopping list templates)
+       └─ AboutScreen           (app info, Privacy Policy & Terms links)
+            │
+            ▼
+       ShoppingRepository ──► ShoppingDao ──► AppDatabase (Room SQLite, Entities)
+            ├── PriceCalculator (totals, discounts, negative prices, kg formatting)
+            ├── PositionLearner (global aisle order learning after drag & drop)
+            └── BackupSerializer (JSON export/import & validation)
+```
+
+---
+
+## Quick Task Routing
+
+| Area / Task | Production Files | Tests |
+|---|---|---|
+| Navigation, routes, screen transitions & dark window setup | `MainActivity.kt`, `app/src/main/res/values/themes.xml`, `app/src/main/res/values-night/themes.xml` | `ui/LayoutIntegrityTest.kt` |
+| Lists overview (cards, create/rename/delete dialogs) | `ui/overview/ListsOverviewScreen.kt`, `data/repository/ShoppingRepository.kt` | `ui/LayoutIntegrityTest.kt` |
+| Shopping list detail (items, price bar, swipe, drag & drop, edit sheet) | `ui/detail/ListDetailScreen.kt`, `data/local/PriceCalculator.kt`, `data/local/PositionLearner.kt` | `ui/LayoutIntegrityTest.kt`, `data/local/PriceCalculatorTest.kt` |
+| Add items & catalog history (*Häufig* / *Aktuell*, steppers, edit dialog) | `ui/catalog/AddItemsScreen.kt`, `data/repository/ShoppingRepository.kt` | `data/repository/ShoppingRepositoryIntegrityTest.kt` |
+| Price, discount, negative deposit & kg math / formatting | `data/local/PriceCalculator.kt` | `data/local/PriceCalculatorTest.kt` |
+| Self-learning supermarket aisle order | `data/local/PositionLearner.kt`, `data/repository/ShoppingRepository.kt`, `data/local/ShoppingDao.kt` | `data/local/PositionLearnerTest.kt`, `data/repository/ShoppingRepositoryIntegrityTest.kt` |
+| Database schema, entities, SQL queries & Room migrations | `data/local/Entities.kt`, `data/local/AppDatabase.kt`, `data/local/ShoppingDao.kt` | `data/repository/ShoppingRepositoryIntegrityTest.kt` |
+| Backup JSON export / import & merge/replace modes | `data/backup/BackupSerializer.kt`, `data/repository/ShoppingRepository.kt`, `ui/settings/SettingsScreen.kt` | `data/backup/BackupSerializerTest.kt`, `data/repository/ShoppingRepositoryIntegrityTest.kt` |
+| Theme palette (*Moss & Terracotta*), typography & Liquid Glass | `ui/theme/Theme.kt`, `ui/theme/Type.kt`, `ui/theme/LiquidGlass.kt`, `data/preferences/ThemePreferences.kt` | `ui/theme/ThemeContrastTest.kt` |
+| Settings screen (theme switcher, saved lists entry & backup UI) | `ui/settings/SettingsScreen.kt`, `data/preferences/ThemePreferences.kt` | `ui/LayoutIntegrityTest.kt` |
+| Saved lists / reusable templates (create, edit, apply to lists, backups) | `ui/settings/SavedListsScreen.kt`, `data/repository/ShoppingRepository.kt`, `data/backup/BackupSerializer.kt` | `ui/LayoutIntegrityTest.kt`, `data/repository/ShoppingRepositoryIntegrityTest.kt`, `data/backup/BackupSerializerTest.kt` |
+| About screen & legal links | `ui/about/AboutScreen.kt`, `PRIVACY.md`, `TERMS.md` | `scripts/verify.sh` |
+
+---
+
+## Key Config, Resources & Tooling
+
+- `app/build.gradle.kts` — `applicationId` (`com.jbkstr.einkaufsliste`), `versionCode`/`versionName`, dependencies, Compose & Lint setup.
+- `gradle/libs.versions.toml` — Version catalog for all Gradle dependencies.
+- `app/lint.xml` — Android Lint rules (`abortOnError = true`).
+- `app/src/main/AndroidManifest.xml` — Offline-only manifest (no `INTERNET` or tracking permissions).
+- `app/src/main/res/values/strings.xml` — German app name (`Täschchen`).
+- `app/src/main/res/values/themes.xml`, `app/src/main/res/values-night/themes.xml` — Light & dark window background colors.
+- `scripts/verify.sh` — Static integrity, privacy, design guardrail, map sync, and Gradle/Lint checks.
+- `scripts/update-codebase-map.py` — Regenerates or verifies the symbol index below.
+- `.github/workflows/android-build.yml` — CI workflow (`verify.sh --strict`, unit/layout/contrast tests, Lint, Debug APK).
+
+---
+
+## Symbol & Line Index
+
+<!-- BEGIN GENERATED INDEX -->
+<!-- Auto-generated by ./scripts/update-codebase-map.py — do not edit manually. -->
+
+### Production Code (`app/src/main/java/com/jbkstr/einkaufsliste/`)
+
+- **`EinkaufslisteApp.kt`** (13 lines): `EinkaufslisteApp` (L8-13)
+- **`MainActivity.kt`** (223 lines): `MainActivity` (L43-96), `@Composable EinkaufslisteNavHost` (L101-223)
+  - Members: `onCreate` (L45-95)
+- **`data/backup/BackupSerializer.kt`** (376 lines): `BackupImportMode` (L13-16), `BackupListEntry` (L18-21), `BackupSavedListEntry` (L23-26), `BackupData` (L28-39), `BackupFormatException` (L41), `BackupSerializer` (L48-376)
+  - Members: `toJson` (L53-135), `fromJson` (L137-358)
+- **`data/local/AppDatabase.kt`** (105 lines): `AppDatabase` (L21-105)
+  - Members: `shoppingDao` (L23), `MIGRATION_1_2` (L29-41), `MIGRATION_2_3` (L43-55), `MIGRATION_3_4` (L57-90), `getInstance` (L92-103)
+- **`data/local/Entities.kt`** (115 lines): `ShoppingListEntity` (L11-17), `ShoppingItemEntity` (L31-44), `CatalogItemEntity` (L50-62), `SavedListEntity` (L65-70), `SavedListItemEntity` (L84-97), `SavedListWithItems` (L99-106), `ShoppingListSummary` (L108-115)
+- **`data/local/PositionLearner.kt`** (154 lines): `ReorderResult` (L5-9), `PositionLearner` (L23-154)
+  - Members: `computeAfterDrag` (L28-153)
+- **`data/local/PriceCalculator.kt`** (105 lines): `PriceSummary` (L8-12), `PriceCalculator` (L14-105)
+  - Members: `calculateItemTotal` (L23-33), `calculateItemTotal` (L35-36), `calculateSummary` (L38-59), `roundToCents` (L61-64), `formatEuro` (L66-70), `formatQuantity` (L72-79), `formatAmountLabel` (L81-89), `formatDiscount` (L91-98), `parseGermanDecimal` (L100-104)
+- **`data/local/ShoppingDao.kt`** (303 lines): `ShoppingDao` (L13-303)
+  - Members: `observeListSummaries` (L30), `observeListById` (L33), `insertList` (L36), `renameList` (L39), `touchList` (L42), `deleteListById` (L45), `observeItemsForList` (L61), `findItemInListByNormalizedName` (L71-74), `insertItem` (L77), `updateItem` (L80), `updateItems` (L83), `deleteItem` (L86), `setItemChecked` (L89), `getItemsForListOnce` (L98), `setAllItemsChecked` (L101), `clearAllPricesInList` (L104), `deleteAllItemsInList` (L107), `observeSavedListsWithItems` (L113), `getSavedListWithItemsById` (L117), `getAllSavedLists` (L120), `getAllSavedListItems` (L123), `insertSavedList` (L126), `insertSavedListItems` (L129), `renameSavedList` (L132), `deleteSavedListById` (L135), `deleteAllSavedListItems` (L138), `deleteAllSavedLists` (L141), `saveListWithItems` (L144-153), `observeCatalogFrequent` (L163), `observeCatalogRecent` (L166), `getAllCatalogItemsWithPosition` (L169), `findCatalogByNormalizedName` (L172), `upsertCatalogItem` (L175), `updateCatalogItem` (L178), `updateCatalogItems` (L181), `deleteCatalogItem` (L184), `getAllLists` (L189), `getAllItems` (L192), `getAllCatalogItems` (L195), `insertItems` (L198), `upsertCatalogItems` (L201), `deleteAllItems` (L204), `deleteAllLists` (L207), `deleteAllCatalogItems` (L210), `replaceAllFromBackup` (L213-241), `mergeFromBackup` (L244-302)
+- **`data/preferences/ThemePreferences.kt`** (35 lines): `ThemeMode` (L10-14), `ThemePreferences` (L18-35)
+  - Members: `setThemeMode` (L30-34)
+- **`data/repository/ShoppingRepository.kt`** (623 lines): `ShoppingRepository` (L21-623)
+  - Members: `observeListSummaries` (L23), `observeListById` (L25), `observeItemsForList` (L27), `observeCatalogFrequent` (L29), `observeCatalogRecent` (L31), `observeSavedListsWithItems` (L33), `createList` (L35-40), `renameList` (L42-46), `deleteList` (L48-50), `addOrIncrementItemInList` (L57-123), `decrementItemInList` (L129-143), `persistReorderedUncheckedItems` (L149-191), `toggleItemChecked` (L202-206), `setItemChecked` (L208-219), `updateItem` (L221-238), `deleteItem` (L240-243), `restoreItem` (L245-248), `setAllItemsChecked` (L254-273), `restoreItemsCheckedState` (L278-291), `clearAllPricesInList` (L297-303), `restoreItemPrices` (L308-318), `deleteAllItemsInList` (L324-330), `restoreItems` (L332-336), `saveListSnapshot` (L344-367), `renameSavedList` (L369-373), `deleteSavedList` (L375-377), `createShoppingListFromSaved` (L384-422), `updateCatalogItem` (L424-457), `deleteCatalogItem` (L459-461), `exportBackup` (L465-493), `exportBackupJson` (L495), `importBackup` (L497-504), `importBackupJson` (L506-510), `normalizeName` (L620-621)
+- **`ui/about/AboutScreen.kt`** (248 lines): `@Composable AboutScreen` (L49-193), `@Composable ExternalLinkRow` (L196-248)
+- **`ui/catalog/AddItemsScreen.kt`** (644 lines): `@Composable AddItemsScreen` (L86-353), `@Composable CatalogItemRow` (L356-534), `@Composable EditCatalogItemDialog` (L537-644)
+- **`ui/detail/ListDetailScreen.kt`** (1449 lines): `@Composable ListDetailScreen` (L118-711), `@Composable PriceSummaryBar` (L714-755), `@Composable PriceSummaryColumn` (L758-792), `@Composable SwipeableShoppingItemRow` (L796-898), `@Composable ShoppingItemRowContent` (L901-1042), `@Composable EditItemBottomSheet` (L1046-1312), `@Composable SaveListDialog` (L1315-1385), `@Composable UnitModeToggle` (L1388-1416), `@Composable UnitModeSegment` (L1419-1449)
+- **`ui/overview/ListsOverviewScreen.kt`** (561 lines): `@Composable ListsOverviewScreen` (L77-244), `@Composable ShoppingListCard` (L247-375), `@Composable EmptyListsState` (L378-411), `@Composable CreateListDialog` (L414-506), `@Composable RenameListDialog` (L509-561)
+- **`ui/settings/SavedListsScreen.kt`** (664 lines): `@Composable SavedListsScreen` (L83-216), `@Composable SavedListCard` (L219-360), `@Composable SavedListPreviewBottomSheet` (L364-522), `@Composable RenameSavedListDialog` (L525-587), `@Composable EmptySavedListsState` (L590-623), `sortSavedItems` (L625-631), `calculateSavedListTotal` (L633-646), `formatSavedDateShort` (L648-655), `formatSavedDateDetailed` (L657-664)
+- **`ui/settings/SettingsScreen.kt`** (692 lines): `@Composable SettingsScreen` (L78-340), `@Composable ImportBackupDialog` (L343-414), `@Composable ImportModeOption` (L417-477), `@Composable NavigationActionRow` (L480-532), `@Composable BackupActionRow` (L535-580), `@Composable ThemeOptionRow` (L583-660), `formatCountsShort` (L662-676), `formatCountsDetailed` (L678-692)
+- **`ui/theme/LiquidGlass.kt`** (157 lines): `@Composable LiquidGlassSurface` (L32-101), `@Composable LiquidGlassFab` (L107-157)
+- **`ui/theme/Theme.kt`** (134 lines): `MossClayLightColors` (L18-46), `MossClayDarkColors` (L48-76), `SemanticColors` (L78-84), `LocalSemanticColors` (L86-94), `@Composable EinkaufslisteTheme` (L97-134)
+- **`ui/theme/Type.kt`** (128 lines): `PlusJakartaSans` (L15-20), `EinkaufslisteTypography` (L22-128)
+
+### Automated Tests (`app/src/test/java/com/jbkstr/einkaufsliste/`)
+
+- **`data/backup/BackupSerializerTest.kt`** (295 lines, 4 tests): `BackupSerializerTest` (L24-295)
+- **`data/local/PositionLearnerTest.kt`** (97 lines, 4 tests): `PositionLearnerTest` (L9-97)
+- **`data/local/PriceCalculatorTest.kt`** (67 lines, 6 tests): `PriceCalculatorTest` (L7-67)
+- **`data/repository/ShoppingRepositoryIntegrityTest.kt`** (368 lines, 8 tests): `ShoppingRepositoryIntegrityTest` (L29-368)
+- **`ui/LayoutIntegrityTest.kt`** (336 lines, 8 tests): `LayoutIntegrityTest` (L37-336)
+- **`ui/theme/ThemeContrastTest.kt`** (63 lines, 2 tests): `ThemeContrastTest` (L14-63)
+
+<!-- END GENERATED INDEX -->

@@ -151,14 +151,14 @@ else
 fi
 
 DOCS_OK=true
-for doc in AGENTS.md CLAUDE.md PRIVACY.md TERMS.md README.md; do
+for doc in AGENTS.md CLAUDE.md CODEBASE_MAP.md PRIVACY.md TERMS.md README.md; do
   if [ ! -s "$doc" ]; then
     fail "Required repository document missing or empty: $doc"
     DOCS_OK=false
   fi
 done
 if [ "$DOCS_OK" = true ]; then
-  pass "Required repository documents (AGENTS.md, CLAUDE.md, PRIVACY.md, TERMS.md, README.md) exist"
+  pass "Required repository documents (AGENTS.md, CLAUDE.md, CODEBASE_MAP.md, PRIVACY.md, TERMS.md, README.md) exist"
 fi
 
 # 10. Legal links in AboutScreen.kt match repository
@@ -207,6 +207,17 @@ if [ "$STRICT" = true ]; then
     pass "[strict] app/lint.xml exists and versionCode is valid"
   else
     fail "[strict] app/lint.xml missing or versionCode invalid"
+  fi
+
+  # 16. Codebase map is synchronized with source files and has no broken paths
+  if command -v python3 >/dev/null 2>&1; then
+    if python3 scripts/update-codebase-map.py --check >/dev/null 2>&1; then
+      pass "[strict] CODEBASE_MAP.md is up to date with source files"
+    else
+      fail "[strict] CODEBASE_MAP.md is out of sync — run ./scripts/update-codebase-map.py"
+    fi
+  else
+    fail "[strict] python3 not found (required to verify CODEBASE_MAP.md)"
   fi
 fi
 
