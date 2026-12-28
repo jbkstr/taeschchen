@@ -48,6 +48,8 @@ class LayoutIntegrityTest {
             AppDatabase::class.java
         )
             .allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor { it.run() }
             .build()
         repository = ShoppingRepository(db.shoppingDao())
     }
