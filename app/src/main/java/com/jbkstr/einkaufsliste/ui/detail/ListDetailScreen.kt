@@ -75,6 +75,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -112,19 +115,33 @@ fun ListDetailScreen(
     val uncheckedFromDb = remember(items) { items.filter { !it.isChecked } }
     val checkedItems = remember(items) { items.filter { it.isChecked } }
 
-    // Local drag state for smooth reordering of unchecked items
-    var localUnchecked by remember { mutableStateOf(uncheckedFromDb) }
+    // Temporary local ID order while dragging unchecked items (or briefly until Room emits the persisted order).
+    // Deriving displayedUnchecked synchronously from uncheckedFromDb guarantees that an item can never
+    // appear in both the unchecked and checked LazyColumn sections within the same composition frame.
+    var localUncheckedOrder by remember { mutableStateOf<List<Long>?>(null) }
     var draggedItemId by remember { mutableStateOf<Long?>(null) }
     var draggedOffsetY by remember { mutableFloatStateOf(0f) }
     val itemHeights = remember { mutableStateMapOf<Long, Int>() }
 
     LaunchedEffect(uncheckedFromDb) {
         if (draggedItemId == null) {
-            localUnchecked = uncheckedFromDb
+            localUncheckedOrder = null
         }
     }
 
-    val currentLocalUnchecked by rememberUpdatedState(localUnchecked)
+    val displayedUnchecked = remember(uncheckedFromDb, localUncheckedOrder) {
+        val order = localUncheckedOrder
+        if (order == null) {
+            uncheckedFromDb
+        } else {
+            val byId = uncheckedFromDb.associateBy { it.id }
+            val ordered = order.mapNotNull { byId[it] }
+            val orderedIds = ordered.mapTo(HashSet()) { it.id }
+            ordered + uncheckedFromDb.filter { it.id !in orderedIds }
+        }
+    }
+
+    val currentDisplayedUnchecked by rememberUpdatedState(displayedUnchecked)
     val currentUncheckedFromDb by rememberUpdatedState(uncheckedFromDb)
 
     var editingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
@@ -250,7 +267,7 @@ fun ListDetailScreen(
                 )
             ) {
                 // Unchecked items — reorderable via long-press drag & drop
-                items(localUnchecked, key = { it.id }) { item ->
+                items(displayedUnchecked, key = { it.id }) { item ->
                     val isDragging = draggedItemId == item.id
                     val isAnyDragging = draggedItemId != null
 
@@ -271,6 +288,7 @@ fun ListDetailScreen(
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        localUncheckedOrder = currentDisplayedUnchecked.map { it.id }
                                         draggedItemId = item.id
                                         draggedOffsetY = 0f
                                     },
@@ -278,7 +296,7 @@ fun ListDetailScreen(
                                         change.consume()
                                         draggedOffsetY += dragAmount.y
 
-                                        val currentList = currentLocalUnchecked
+                                        val currentList = currentDisplayedUnchecked
                                         val currentIdx = currentList.indexOfFirst { it.id == item.id }
                                         if (currentIdx == -1) return@detectDragGesturesAfterLongPress
 
@@ -287,10 +305,10 @@ fun ListDetailScreen(
                                             val nextItem = currentList[currentIdx + 1]
                                             val nextHeight = (itemHeights[nextItem.id] ?: 140).toFloat()
                                             if (draggedOffsetY > nextHeight * 0.5f) {
-                                                val mutable = currentList.toMutableList()
-                                                mutable[currentIdx] = nextItem
-                                                mutable[currentIdx + 1] = currentList[currentIdx]
-                                                localUnchecked = mutable
+                                                val mutableIds = currentList.map { it.id }.toMutableList()
+                                                mutableIds[currentIdx] = nextItem.id
+                                                mutableIds[currentIdx + 1] = currentList[currentIdx].id
+                                                localUncheckedOrder = mutableIds
                                                 draggedOffsetY -= nextHeight
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
@@ -301,10 +319,10 @@ fun ListDetailScreen(
                                             val prevItem = currentList[currentIdx - 1]
                                             val prevHeight = (itemHeights[prevItem.id] ?: 140).toFloat()
                                             if (draggedOffsetY < -prevHeight * 0.5f) {
-                                                val mutable = currentList.toMutableList()
-                                                mutable[currentIdx] = prevItem
-                                                mutable[currentIdx - 1] = currentList[currentIdx]
-                                                localUnchecked = mutable
+                                                val mutableIds = currentList.map { it.id }.toMutableList()
+                                                mutableIds[currentIdx] = prevItem.id
+                                                mutableIds[currentIdx - 1] = currentList[currentIdx].id
+                                                localUncheckedOrder = mutableIds
                                                 draggedOffsetY += prevHeight
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
@@ -328,11 +346,14 @@ fun ListDetailScreen(
                                         }
                                     },
                                     onDragEnd = {
-                                        val finalSnapshot = currentLocalUnchecked
+                                        val finalSnapshot = currentDisplayedUnchecked
                                         val finalIndex = finalSnapshot.indexOfFirst { it.id == item.id }
                                         draggedItemId = null
                                         draggedOffsetY = 0f
                                         if (finalIndex != -1) {
+                                            if (finalSnapshot.map { it.id } == currentUncheckedFromDb.map { it.id }) {
+                                                localUncheckedOrder = null
+                                            }
                                             scope.launch {
                                                 repository.persistReorderedUncheckedItems(
                                                     listId = listId,
@@ -340,12 +361,14 @@ fun ListDetailScreen(
                                                     movedIndex = finalIndex
                                                 )
                                             }
+                                        } else {
+                                            localUncheckedOrder = null
                                         }
                                     },
                                     onDragCancel = {
                                         draggedItemId = null
                                         draggedOffsetY = 0f
-                                        localUnchecked = currentUncheckedFromDb
+                                        localUncheckedOrder = null
                                     }
                                 )
                             }
@@ -543,15 +566,18 @@ private fun SwipeableShoppingItemRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currentOnToggleCheckedBySwipe by rememberUpdatedState(onToggleCheckedBySwipe)
+    val currentOnDeleteBySwipe by rememberUpdatedState(onDeleteBySwipe)
+
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
                 SwipeToDismissBoxValue.StartToEnd -> {
-                    onToggleCheckedBySwipe()
+                    currentOnToggleCheckedBySwipe()
                     false
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
-                    onDeleteBySwipe()
+                    currentOnDeleteBySwipe()
                     true
                 }
                 SwipeToDismissBoxValue.Settled -> false
@@ -693,13 +719,24 @@ private fun ShoppingItemRowContent(
                         else MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                         shape = CircleShape
                     )
-                    .clickable(enabled = !isDragging, onClick = onToggleChecked),
+                    .semantics {
+                        contentDescription = if (item.isChecked) {
+                            "${item.name} aus Einkaufswagen entfernen"
+                        } else {
+                            "${item.name} in den Einkaufswagen"
+                        }
+                    }
+                    .clickable(
+                        enabled = !isDragging,
+                        role = Role.Checkbox,
+                        onClick = onToggleChecked
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.isChecked) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "Im Einkaufswagen",
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(16.dp)
                     )

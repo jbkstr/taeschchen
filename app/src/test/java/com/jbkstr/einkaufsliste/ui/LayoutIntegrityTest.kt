@@ -156,6 +156,44 @@ class LayoutIntegrityTest {
     }
 
     @Test
+    fun listDetailScreenChecksAndUnchecksItemsWithoutDuplicateKeyCrash() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.49)
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+
+        // Checking off an item moves it from unchecked to checked section without duplicate LazyColumn keys
+        composeRule.onNodeWithContentDescription("Bananen in den Einkaufswagen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Bananen aus Einkaufswagen entfernen").assertIsDisplayed()
+
+        // Checking off the remaining unchecked item also succeeds
+        composeRule.onNodeWithContentDescription("Hafermilch in den Einkaufswagen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Hafermilch aus Einkaufswagen entfernen").assertIsDisplayed()
+
+        // Unchecking moves the item back cleanly
+        composeRule.onNodeWithContentDescription("Bananen aus Einkaufswagen entfernen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Bananen in den Einkaufswagen").assertIsDisplayed()
+    }
+
+    @Test
     fun addItemsScreenShowsOnlyFrequentAndRecentWithStepper() {
         val listId = runBlocking {
             val id = repository.createList("Lidl")
