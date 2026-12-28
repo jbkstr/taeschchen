@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -33,14 +32,12 @@ import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -70,8 +67,14 @@ import com.jbkstr.einkaufsliste.data.local.PriceCalculator
 import com.jbkstr.einkaufsliste.data.local.SavedListItemEntity
 import com.jbkstr.einkaufsliste.data.local.SavedListWithItems
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.theme.AppDimens
+import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenModalBottomSheet
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenPrimaryButton
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenSecondaryButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -239,7 +242,7 @@ private fun SavedListCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
+        shape = AppShapes.Card,
         elevation = 6.dp
     ) {
         Column(
@@ -270,7 +273,7 @@ private fun SavedListCard(
                         )
                     }
 
-                    DropdownMenu(
+                    TaeschchenDropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
@@ -373,16 +376,15 @@ private fun SavedListPreviewBottomSheet(
     val savedDateTime = remember(entry.list.savedAt) { formatSavedDateDetailed(entry.list.savedAt) }
     val itemCountLabel = if (sortedItems.size == 1) "1 Artikel" else "${sortedItems.size} Artikel"
 
-    ModalBottomSheet(
+    TaeschchenModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = AppDimens.SheetHorizontalPadding, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -505,17 +507,20 @@ private fun SavedListPreviewBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(top = 4.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.ControlGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Schließen")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = onLoadAsList) {
-                    Text("Als Einkaufsliste laden")
-                }
+                TaeschchenSecondaryButton(
+                    text = "Schließen",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                TaeschchenPrimaryButton(
+                    text = "Als Einkaufsliste laden",
+                    onClick = onLoadAsList,
+                    modifier = Modifier.weight(1.4f)
+                )
             }
         }
     }
@@ -559,7 +564,7 @@ private fun RenameSavedListDialog(
                 value = nameValue,
                 onValueChange = { nameValue = it },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = AppShapes.Control,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done

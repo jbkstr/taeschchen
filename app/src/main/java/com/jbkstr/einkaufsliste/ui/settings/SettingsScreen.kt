@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -40,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -65,6 +65,7 @@ import com.jbkstr.einkaufsliste.data.backup.BackupImportMode
 import com.jbkstr.einkaufsliste.data.backup.BackupSerializer
 import com.jbkstr.einkaufsliste.data.preferences.ThemeMode
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -150,7 +151,20 @@ fun SettingsScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = AppShapes.Control,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    actionColor = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
         topBar = {
             Row(
                 modifier = Modifier
@@ -193,7 +207,7 @@ fun SettingsScreen(
 
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = AppShapes.Card,
                 elevation = 4.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -240,7 +254,7 @@ fun SettingsScreen(
 
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = AppShapes.Card,
                 elevation = 4.dp
             ) {
                 val savedSubtitle = when (savedLists.size) {
@@ -267,7 +281,7 @@ fun SettingsScreen(
 
             LiquidGlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = AppShapes.Card,
                 elevation = 4.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -432,7 +446,7 @@ private fun ImportModeOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(AppShapes.Control)
             .background(containerColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),

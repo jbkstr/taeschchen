@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -38,21 +37,17 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.MoneyOff
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RemoveDone
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -106,9 +101,21 @@ import com.jbkstr.einkaufsliste.data.local.PriceCalculator
 import com.jbkstr.einkaufsliste.data.local.PriceSummary
 import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.theme.AppDimens
+import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenFieldUnitSuffix
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenModalBottomSheet
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenPrimaryButton
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenQuantityStepperField
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenSecondaryButton
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenSignTogglePill
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenSummaryCard
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenTonalTextField
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenUnitModeToggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -202,7 +209,7 @@ fun ListDetailScreen(
             ) { data ->
                 Snackbar(
                     snackbarData = data,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = AppShapes.Control,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     actionColor = MaterialTheme.colorScheme.primary
@@ -247,7 +254,7 @@ fun ListDetailScreen(
                             )
                         }
 
-                        DropdownMenu(
+                        TaeschchenDropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
@@ -718,7 +725,7 @@ private fun PriceSummaryBar(
     val semantic = LocalSemanticColors.current
     LiquidGlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = AppShapes.Card,
         tinted = true,
         elevation = 6.dp
     ) {
@@ -923,11 +930,11 @@ private fun ShoppingItemRowContent(
             .then(
                 if (isDragging) {
                     Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(AppShapes.Control)
                         .border(
                             width = 1.2.dp,
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = AppShapes.Control
                         )
                 } else {
                     Modifier
@@ -1099,18 +1106,19 @@ private fun EditItemBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    val isDark = LocalSemanticColors.current.isDark
+
+    TaeschchenModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = AppDimens.SheetHorizontalPadding, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.FieldSpacing)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1119,193 +1127,138 @@ private fun EditItemBottomSheet(
             ) {
                 Text(
                     text = "Artikel bearbeiten",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                IconButton(onClick = { onDelete(item) }) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(AppShapes.Pill)
+                        .background(
+                            MaterialTheme.colorScheme.errorContainer.copy(
+                                alpha = if (isDark) 0.55f else 0.75f
+                            )
+                        )
+                        .clickable(role = Role.Button, onClick = { onDelete(item) }),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = "Löschen",
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            OutlinedTextField(
+            TaeschchenTonalTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Artikel") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                label = "Artikel",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Unit / per-kg price input (auto-focused on open) + sign toggle (+/-) for deposits & coupons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        val currentText = unitPriceValue.text
-                        val nextText = if (currentText.startsWith("-")) {
-                            currentText.removePrefix("-")
-                        } else {
-                            "-$currentText"
+            // Unit / per-kg price input (auto-focused on open) with integrated +/- sign toggle
+            TaeschchenTonalTextField(
+                value = unitPriceValue,
+                onValueChange = { unitPriceValue = it },
+                label = if (isByWeight) "KG-Preis (€/kg)" else "Einzelpreis (€)",
+                placeholder = if (isByWeight) "z. B. 2,99" else "z. B. 1,99 oder -0,25",
+                tabularNumbers = true,
+                focusRequester = priceFocusRequester,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { submitSave() }),
+                leadingSlot = {
+                    TaeschchenSignTogglePill(
+                        isNegative = unitPriceValue.text.startsWith("-"),
+                        onToggle = {
+                            val currentText = unitPriceValue.text
+                            val nextText = if (currentText.startsWith("-")) {
+                                currentText.removePrefix("-")
+                            } else {
+                                "-$currentText"
+                            }
+                            unitPriceValue = TextFieldValue(
+                                text = nextText,
+                                selection = TextRange(nextText.length)
+                            )
                         }
-                        unitPriceValue = TextFieldValue(
-                            text = nextText,
-                            selection = TextRange(nextText.length)
-                        )
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
-                ) {
-                    Text(
-                        text = if (unitPriceValue.text.startsWith("-")) "−" else "+/−",
-                        style = MaterialTheme.typography.titleMedium
                     )
-                }
+                },
+                trailingSlot = {
+                    TaeschchenFieldUnitSuffix(text = if (isByWeight) "€/kg" else "€")
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                OutlinedTextField(
-                    value = unitPriceValue,
-                    onValueChange = { unitPriceValue = it },
-                    label = {
-                        Text(if (isByWeight) "KG-Preis (€/kg)" else "Einzelpreis (€)")
-                    },
-                    placeholder = {
-                        Text(if (isByWeight) "z. B. 2,99" else "z. B. 1,99 oder -0,25")
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { submitSave() }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(priceFocusRequester)
-                )
-            }
-
-            // Quantity (with -/+ steppers) OR weight in kg (without -/+ steppers)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (!isByWeight) {
-                    OutlinedButton(
-                        onClick = {
-                            val next = (parsedQty - 1.0).coerceAtLeast(1.0)
-                            quantityText = PriceCalculator.formatQuantity(next)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "Weniger")
-                    }
-                }
-
-                OutlinedTextField(
-                    value = quantityText,
-                    onValueChange = { quantityText = it },
-                    label = { Text(if (isByWeight) "Gewicht (kg)" else "Menge") },
-                    placeholder = { Text(if (isByWeight) "z. B. 0,45" else "1") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f)
-                )
-
-                if (!isByWeight) {
-                    OutlinedButton(
-                        onClick = {
-                            val next = parsedQty + 1.0
-                            quantityText = PriceCalculator.formatQuantity(next)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Mehr")
-                    }
-                }
-            }
+            // Unified quantity stepper capsule (- | qty | +) or weight input (kg)
+            TaeschchenQuantityStepperField(
+                value = quantityText,
+                onValueChange = { quantityText = it },
+                isByWeight = isByWeight,
+                onDecrement = {
+                    val next = (parsedQty - 1.0).coerceAtLeast(1.0)
+                    quantityText = PriceCalculator.formatQuantity(next)
+                },
+                onIncrement = {
+                    val next = parsedQty + 1.0
+                    quantityText = PriceCalculator.formatQuantity(next)
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             // Half width: discount (%) | other half: quantity / weight (kg) toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.ControlGap)
             ) {
-                OutlinedTextField(
+                TaeschchenTonalTextField(
                     value = discountText,
                     onValueChange = { discountText = it },
-                    label = { Text("Rabatt (%)") },
-                    placeholder = { Text("0") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    label = "Rabatt (%)",
+                    placeholder = "0",
+                    tabularNumbers = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    trailingSlot = { TaeschchenFieldUnitSuffix(text = "%") },
                     modifier = Modifier.weight(1f)
                 )
 
-                UnitModeToggle(
+                TaeschchenUnitModeToggle(
                     isByWeight = isByWeight,
                     onSelect = { isByWeight = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            // Live total preview
-            LiquidGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                tinted = true,
-                elevation = 2.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Artikel gesamt",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = previewTotal?.let { PriceCalculator.formatEuro(it) } ?: "—",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+            // Calm tonal live total preview
+            TaeschchenSummaryCard(
+                label = "Artikel gesamt",
+                value = previewTotal?.let { PriceCalculator.formatEuro(it) } ?: "—"
+            )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(top = 4.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.ControlGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Abbrechen")
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
+                TaeschchenSecondaryButton(
+                    text = "Abbrechen",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                TaeschchenPrimaryButton(
+                    text = "Speichern",
                     onClick = submitSave,
-                    enabled = name.isNotBlank()
-                ) {
-                    Text("Speichern")
-                }
+                    enabled = name.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -1356,7 +1309,7 @@ private fun SaveListDialog(
                     onValueChange = { nameValue = it },
                     label = { Text("Name") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = AppShapes.Control,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done
@@ -1382,68 +1335,4 @@ private fun SaveListDialog(
             }
         }
     )
-}
-
-@Composable
-private fun UnitModeToggle(
-    isByWeight: Boolean,
-    onSelect: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = modifier
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        UnitModeSegment(
-            label = "Menge",
-            selected = !isByWeight,
-            onClick = { onSelect(false) },
-            modifier = Modifier.weight(1f)
-        )
-        UnitModeSegment(
-            label = "kg",
-            selected = isByWeight,
-            onClick = { onSelect(true) },
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun UnitModeSegment(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        label = "unitToggleBg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        label = "unitToggleText"
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(12.dp))
-            .background(bgColor)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = contentColor,
-            maxLines = 1
-        )
-    }
 }

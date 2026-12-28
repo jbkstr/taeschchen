@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,10 +17,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -37,20 +37,19 @@ import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,8 +75,18 @@ import com.jbkstr.einkaufsliste.data.local.CatalogItemEntity
 import com.jbkstr.einkaufsliste.data.local.PriceCalculator
 import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.theme.AppDimens
+import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenFieldUnitSuffix
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenModalBottomSheet
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenPrimaryButton
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenSecondaryButton
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenSignTogglePill
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenTonalTextField
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenUnitModeToggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -170,7 +179,7 @@ fun AddItemsScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(999.dp),
+                        shape = AppShapes.Pill,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Done
@@ -304,7 +313,7 @@ fun AddItemsScreen(
     }
 
     editCatalogTarget?.let { target ->
-        EditCatalogItemDialog(
+        EditCatalogItemBottomSheet(
             item = target,
             onDismiss = { editCatalogTarget = null },
             onSave = { newName, newPrice, newDiscount, newIsByWeight ->
@@ -438,7 +447,7 @@ private fun CatalogItemRow(
             if (activeListItem != null) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(AppShapes.Pill)
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -494,7 +503,7 @@ private fun CatalogItemRow(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                DropdownMenu(
+                TaeschchenDropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
@@ -533,12 +542,14 @@ private fun CatalogItemRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditCatalogItemDialog(
+private fun EditCatalogItemBottomSheet(
     item: CatalogItemEntity,
     onDismiss: () -> Unit,
     onSave: (name: String, lastUnitPrice: Double?, lastDiscountPercent: Double, isByWeight: Boolean) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by remember { mutableStateOf(item.name) }
     var isByWeight by remember { mutableStateOf(item.lastIsByWeight) }
     var priceText by remember {
@@ -552,93 +563,112 @@ private fun EditCatalogItemDialog(
         )
     }
 
-    AlertDialog(
+    val submitSave = {
+        if (name.isNotBlank()) {
+            val parsedPrice = PriceCalculator.parseGermanDecimal(priceText)
+            val parsedDiscount = (PriceCalculator.parseGermanDecimal(discountText) ?: 0.0)
+                .coerceIn(0.0, 100.0)
+            onSave(name.trim(), parsedPrice, parsedDiscount, isByWeight)
+        }
+    }
+
+    TaeschchenModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Artikel bearbeiten") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth()
-                )
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = AppDimens.SheetHorizontalPadding, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.FieldSpacing)
+        ) {
+            Text(
+                text = "Artikel bearbeiten",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !isByWeight,
-                        onClick = { isByWeight = false },
-                        label = { Text("Stück / Menge") }
-                    )
-                    FilterChip(
-                        selected = isByWeight,
-                        onClick = { isByWeight = true },
-                        label = { Text("Gewicht (kg)") }
-                    )
-                }
+            TaeschchenTonalTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "Artikel",
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
+            TaeschchenTonalTextField(
+                value = priceText,
+                onValueChange = { priceText = it },
+                label = if (isByWeight) "Letzter KG-Preis (€/kg)" else "Letzter Preis (€)",
+                placeholder = if (isByWeight) "z. B. 2,99" else "z. B. 1,99 oder -0,25",
+                tabularNumbers = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { submitSave() }),
+                leadingSlot = {
+                    TaeschchenSignTogglePill(
+                        isNegative = priceText.startsWith("-"),
+                        onToggle = {
                             priceText = if (priceText.startsWith("-")) {
                                 priceText.removePrefix("-")
                             } else {
                                 "-$priceText"
                             }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
-                    ) {
-                        Text(if (priceText.startsWith("-")) "−" else "+/−")
-                    }
-
-                    OutlinedTextField(
-                        value = priceText,
-                        onValueChange = { priceText = it },
-                        label = { Text(if (isByWeight) "Letzter KG-Preis (€/kg)" else "Letzter Preis (€)") },
-                        placeholder = { Text(if (isByWeight) "z. B. 2,99" else "z. B. 1,99 oder -0,25") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        }
                     )
-                }
+                },
+                trailingSlot = {
+                    TaeschchenFieldUnitSuffix(text = if (isByWeight) "€/kg" else "€")
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                OutlinedTextField(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.ControlGap)
+            ) {
+                TaeschchenTonalTextField(
                     value = discountText,
                     onValueChange = { discountText = it },
-                    label = { Text("Standard-Rabatt (%)") },
-                    placeholder = { Text("0") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    label = "Standard-Rabatt (%)",
+                    placeholder = "0",
+                    tabularNumbers = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
+                    trailingSlot = { TaeschchenFieldUnitSuffix(text = "%") },
+                    modifier = Modifier.weight(1f)
+                )
+
+                TaeschchenUnitModeToggle(
+                    isByWeight = isByWeight,
+                    onSelect = { isByWeight = it },
+                    modifier = Modifier.weight(1f)
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val parsedPrice = PriceCalculator.parseGermanDecimal(priceText)
-                    val parsedDiscount = (PriceCalculator.parseGermanDecimal(discountText) ?: 0.0)
-                        .coerceIn(0.0, 100.0)
-                    onSave(name.trim(), parsedPrice, parsedDiscount, isByWeight)
-                },
-                enabled = name.isNotBlank()
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.ControlGap),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Speichern")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Abbrechen")
+                TaeschchenSecondaryButton(
+                    text = "Abbrechen",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                TaeschchenPrimaryButton(
+                    text = "Speichern",
+                    onClick = submitSave,
+                    enabled = name.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-    )
+    }
 }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -66,8 +64,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbkstr.einkaufsliste.data.local.ShoppingListSummary
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
+import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
+import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -267,7 +267,7 @@ private fun ShoppingListCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
+        shape = AppShapes.Card,
         elevation = 6.dp
     ) {
         Column(
@@ -297,7 +297,7 @@ private fun ShoppingListCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    DropdownMenu(
+                    TaeschchenDropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
@@ -346,7 +346,7 @@ private fun ShoppingListCard(
                     modifier = Modifier
                         .weight(1f)
                         .height(8.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(AppShapes.Pill)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     if (animatedProgress > 0f) {
@@ -354,7 +354,7 @@ private fun ShoppingListCard(
                             modifier = Modifier
                                 .fillMaxWidth(animatedProgress)
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(AppShapes.Pill)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
                     }
@@ -448,7 +448,7 @@ private fun CreateListDialog(
                     onValueChange = { name = it },
                     placeholder = { Text(placeholder) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = AppShapes.Control,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done
@@ -473,7 +473,8 @@ private fun CreateListDialog(
                         FilterChip(
                             selected = name == chip,
                             onClick = { name = chip },
-                            label = { Text(chip) }
+                            label = { Text(chip) },
+                            shape = AppShapes.Inner
                         )
                     }
                 }
@@ -486,7 +487,8 @@ private fun CreateListDialog(
                         FilterChip(
                             selected = name == chip,
                             onClick = { name = chip },
-                            label = { Text(chip) }
+                            label = { Text(chip) },
+                            shape = AppShapes.Inner
                         )
                     }
                 }
@@ -529,7 +531,7 @@ private fun RenameListDialog(
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = AppShapes.Control,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done

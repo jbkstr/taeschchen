@@ -262,6 +262,21 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Gurke").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anzahl verringern").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Anzahl erhöhen").assertIsDisplayed()
+
+        // Catalog options menu & unified EditCatalogItemBottomSheet
+        composeRule.onNodeWithContentDescription("Artikel-Optionen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Bearbeiten").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Artikel bearbeiten").assertIsDisplayed()
+        composeRule.onNodeWithText("Letzter Preis (€)").assertIsDisplayed()
+        composeRule.onNodeWithText("Standard-Rabatt (%)").assertIsDisplayed()
+        composeRule.onNodeWithText("Einheit").assertIsDisplayed()
+
+        composeRule.onNodeWithText("kg").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Letzter KG-Preis (€/kg)").assertIsDisplayed()
     }
 
     @Test

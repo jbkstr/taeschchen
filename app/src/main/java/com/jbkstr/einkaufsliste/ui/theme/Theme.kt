@@ -128,6 +128,7 @@ fun EinkaufslisteTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = EinkaufslisteTypography,
+            shapes = EinkaufslisteShapes,
             content = content
         )
     }

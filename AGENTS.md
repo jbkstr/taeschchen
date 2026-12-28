@@ -26,6 +26,16 @@ This document defines the binding rules, architectural decisions, and quality ch
   - Bundled **Plus Jakarta Sans** (`app/src/main/res/font/plus_jakarta_sans_*.ttf`) across **all 15** Material 3 typography styles (including `titleSmall` for tab headers).
   - No system font fallbacks (`FontFamily.Default` / `FontFamily.SansSerif`).
   - Prices, quantities, and counters use tabular figures (`fontFeatureSettings = "tnum"`).
+- **Unified Shape System & Shared Components** (`ui/theme/Shapes.kt`, `ui/theme/Components.kt`, `ui/theme/Theme.kt`):
+  - All corner radii MUST come from `AppShapes` (`EinkaufslisteShapes` bound in `EinkaufslisteTheme`) — never instantiate ad-hoc `RoundedCornerShape(...)` in screen files (enforced by `./scripts/verify.sh --strict`):
+    - `AppShapes.Inner` (`12.dp`): inner nested segments, suggestion chips, and embedded controls inside `16.dp` containers (optical concentricity: `outer - padding = inner`).
+    - `AppShapes.Control` (`16.dp`): all form inputs, steppers, toggles, modal action buttons, snackbars, and compact tiles.
+    - `AppShapes.Menu` (`20.dp`): all dropdown / popup menus.
+    - `AppShapes.Card` (`24.dp`): all cards, price summary bar, and `LiquidGlassSurface` panels.
+    - `AppShapes.Modal` (`28.dp`) / `AppShapes.Sheet` (`28.dp` top): dialogs, bottom sheets, and `LiquidGlassFab`.
+    - `AppShapes.Pill` (`CircleShape`): circular badges, checkboxes, progress tracks, and pill search bar.
+  - **Shared primitives**: Always use `TaeschchenDropdownMenu` (never raw `DropdownMenu`) and `TaeschchenModalBottomSheet` (never raw `ModalBottomSheet`) outside `ui/theme/Components.kt` (enforced by `./scripts/verify.sh --strict`).
+  - **Soft Tonal Form Language (Item Editors & Sheets)**: Item edit sheets (`EditItemBottomSheet`, `EditCatalogItemBottomSheet`) use soft tonal `surfaceContainerHigh` controls (`AppDimens.ControlHeight = 52.dp`, `AppShapes.Control = 16.dp`) with external labels (`TaeschchenFieldLabel`) so side-by-side controls align on the exact same baseline, integrated inner pills (`TaeschchenSignTogglePill`, `TaeschchenQuantityStepperField`, `TaeschchenUnitModeToggle`), flat tonal summary cards (`TaeschchenSummaryCard` — no `LiquidGlassSurface` shadows inside flat sheets), and balanced `TaeschchenSecondaryButton` / `TaeschchenPrimaryButton` footers.
 - **Transitions & Dark Mode**:
   - Calm, slow, smooth screen transitions (~460–520 ms, `GentleEasing` in `MainActivity.kt`) without abrupt scaling.
   - Both `res/values/themes.xml` and `res/values-night/themes.xml` as well as `window.setBackgroundDrawable(...)` must set the matching background color so white edges never flash in dark mode.
@@ -71,7 +81,7 @@ Before every commit/push to `main`:
    ```bash
    ./scripts/verify.sh --strict
    ```
-   Verifies offline permissions, forbidden dependencies, unchanged `applicationId`, Room migrations, bundled fonts & all 15 typography styles, night window theme, legal docs/links, `CODEBASE_MAP.md` freshness, code hygiene, and anti-bloat rules.
+   Verifies offline permissions, forbidden dependencies, unchanged `applicationId`, Room migrations, bundled fonts & all 15 typography styles, unified `AppShapes` & shared menu/sheet components, night window theme, legal docs/links, `CODEBASE_MAP.md` freshness, code hygiene, and anti-bloat rules.
 4. **Automated tests & Android Lint** (locally with `--with-gradle` or in GitHub Actions):
    ```bash
    ./scripts/verify.sh --strict --with-gradle

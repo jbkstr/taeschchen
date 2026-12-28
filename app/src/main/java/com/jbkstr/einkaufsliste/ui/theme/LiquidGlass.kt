@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -31,7 +30,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = AppShapes.Card,
     tinted: Boolean = false,
     elevation: Dp = 6.dp,
     content: @Composable BoxScope.() -> Unit
@@ -111,7 +110,7 @@ fun LiquidGlassFab(
 ) {
     val isDark = LocalSemanticColors.current.isDark
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
+    val shape = AppShapes.Modal
 
     val fillBrush = Brush.linearGradient(
         colors = if (isDark) {

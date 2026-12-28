@@ -219,6 +219,30 @@ if [ "$STRICT" = true ]; then
   else
     fail "[strict] python3 not found (required to verify CODEBASE_MAP.md)"
   fi
+
+  # 17. Unified shape tokens: no ad-hoc RoundedCornerShape outside ui/theme/Shapes.kt
+  AD_HOC_SHAPES="$(grep -Rnw 'RoundedCornerShape' app/src/main/java --exclude='Shapes.kt' || true)"
+  if [ -n "$AD_HOC_SHAPES" ]; then
+    fail "[strict] Ad-hoc RoundedCornerShape found outside ui/theme/Shapes.kt — use AppShapes tokens"
+  else
+    pass "[strict] All corner radii use centralized AppShapes tokens (ui/theme/Shapes.kt)"
+  fi
+
+  # 18. Shared rounded dropdown menus & modal bottom sheets outside ui/theme/Components.kt
+  RAW_MENUS_OR_SHEETS="$(grep -RnE '(^|[^A-Za-z0-9_])(DropdownMenu|ModalBottomSheet)\(' app/src/main/java --exclude='Components.kt' || true)"
+  if [ -n "$RAW_MENUS_OR_SHEETS" ]; then
+    fail "[strict] Raw DropdownMenu/ModalBottomSheet found outside ui/theme/Components.kt — use TaeschchenDropdownMenu / TaeschchenModalBottomSheet"
+  else
+    pass "[strict] All dropdown menus and modal bottom sheets use shared Taeschchen components"
+  fi
+
+  # 19. MaterialTheme binds EinkaufslisteShapes
+  THEME_FILE="app/src/main/java/com/jbkstr/einkaufsliste/ui/theme/Theme.kt"
+  if grep -Eq 'shapes[[:space:]]*=[[:space:]]*EinkaufslisteShapes' "$THEME_FILE"; then
+    pass "[strict] EinkaufslisteTheme binds EinkaufslisteShapes"
+  else
+    fail "[strict] EinkaufslisteTheme must pass shapes = EinkaufslisteShapes"
+  fi
 fi
 
 # --- Optional: Gradle tests & Android Lint ---
