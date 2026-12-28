@@ -155,6 +155,7 @@ private fun EinkaufslisteNavHost(
         composable("settings") {
             SettingsScreen(
                 themeMode = themeMode,
+                repository = app.repository,
                 onChangeThemeMode = onChangeThemeMode,
                 onBack = { navController.popBackStack() }
             )

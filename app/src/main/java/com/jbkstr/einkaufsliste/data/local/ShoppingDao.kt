@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -117,4 +118,97 @@ interface ShoppingDao {
 
     @Delete
     suspend fun deleteCatalogItem(item: CatalogItemEntity)
+
+    // --- Local backup & restore ---
+
+    @Query("SELECT * FROM shopping_lists ORDER BY createdAt ASC, id ASC")
+    suspend fun getAllLists(): List<ShoppingListEntity>
+
+    @Query("SELECT * FROM shopping_items ORDER BY listId ASC, id ASC")
+    suspend fun getAllItems(): List<ShoppingItemEntity>
+
+    @Query("SELECT * FROM catalog_items ORDER BY id ASC")
+    suspend fun getAllCatalogItems(): List<CatalogItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertItems(items: List<ShoppingItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCatalogItems(items: List<CatalogItemEntity>)
+
+    @Query("DELETE FROM shopping_items")
+    suspend fun deleteAllItems()
+
+    @Query("DELETE FROM shopping_lists")
+    suspend fun deleteAllLists()
+
+    @Query("DELETE FROM catalog_items")
+    suspend fun deleteAllCatalogItems()
+
+    @Transaction
+    suspend fun replaceAllFromBackup(
+        listsWithItems: List<Pair<ShoppingListEntity, List<ShoppingItemEntity>>>,
+        catalogItems: List<CatalogItemEntity>
+    ) {
+        deleteAllItems()
+        deleteAllLists()
+        deleteAllCatalogItems()
+
+        for ((list, items) in listsWithItems) {
+            val newListId = insertList(list.copy(id = 0L))
+            if (items.isNotEmpty()) {
+                insertItems(items.map { it.copy(id = 0L, listId = newListId) })
+            }
+        }
+
+        if (catalogItems.isNotEmpty()) {
+            upsertCatalogItems(catalogItems.map { it.copy(id = 0L) })
+        }
+    }
+
+    @Transaction
+    suspend fun mergeFromBackup(
+        listsWithItems: List<Pair<ShoppingListEntity, List<ShoppingItemEntity>>>,
+        catalogItems: List<CatalogItemEntity>
+    ) {
+        for ((list, items) in listsWithItems) {
+            val newListId = insertList(list.copy(id = 0L))
+            if (items.isNotEmpty()) {
+                insertItems(items.map { it.copy(id = 0L, listId = newListId) })
+            }
+        }
+
+        for (incoming in catalogItems) {
+            val existing = findCatalogByNormalizedName(incoming.normalizedName)
+            if (existing == null) {
+                upsertCatalogItem(incoming.copy(id = 0L))
+            } else {
+                val incomingIsNewer = incoming.lastUsedAt >= existing.lastUsedAt
+                updateCatalogItem(
+                    existing.copy(
+                        name = if (incomingIsNewer) incoming.name else existing.name,
+                        lastUnitPrice = if (incomingIsNewer) {
+                            incoming.lastUnitPrice ?: existing.lastUnitPrice
+                        } else {
+                            existing.lastUnitPrice ?: incoming.lastUnitPrice
+                        },
+                        lastDiscountPercent = if (incomingIsNewer) {
+                            incoming.lastDiscountPercent
+                        } else {
+                            existing.lastDiscountPercent
+                        },
+                        lastIsByWeight = if (incomingIsNewer) {
+                            incoming.lastIsByWeight
+                        } else {
+                            existing.lastIsByWeight
+                        },
+                        usageCount = maxOf(existing.usageCount, incoming.usageCount),
+                        purchaseCount = maxOf(existing.purchaseCount, incoming.purchaseCount),
+                        preferredPosition = existing.preferredPosition ?: incoming.preferredPosition,
+                        lastUsedAt = maxOf(existing.lastUsedAt, incoming.lastUsedAt)
+                    )
+                )
+            }
+        }
+    }
 }

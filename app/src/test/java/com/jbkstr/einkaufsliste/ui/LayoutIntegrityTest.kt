@@ -188,11 +188,12 @@ class LayoutIntegrityTest {
     }
 
     @Test
-    fun settingsScreenRendersAppearanceOptions() {
+    fun settingsScreenRendersAppearanceAndBackupOptions() {
         composeRule.setContent {
             EinkaufslisteTheme(themeMode = ThemeMode.SYSTEM) {
                 SettingsScreen(
                     themeMode = ThemeMode.SYSTEM,
+                    repository = repository,
                     onChangeThemeMode = {},
                     onBack = {}
                 )
@@ -205,6 +206,9 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Systemstandard").assertIsDisplayed()
         composeRule.onNodeWithText("Hell").assertIsDisplayed()
         composeRule.onNodeWithText("Dunkel").assertIsDisplayed()
+        composeRule.onNodeWithText("Datensicherung").assertIsDisplayed()
+        composeRule.onNodeWithText("Sicherung erstellen").assertIsDisplayed()
+        composeRule.onNodeWithText("Sicherung importieren").assertIsDisplayed()
     }
 
     @Test

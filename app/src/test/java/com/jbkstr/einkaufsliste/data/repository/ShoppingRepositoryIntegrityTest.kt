@@ -2,6 +2,7 @@ package com.jbkstr.einkaufsliste.data.repository
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.jbkstr.einkaufsliste.data.backup.BackupImportMode
 import com.jbkstr.einkaufsliste.data.local.AppDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -127,5 +128,117 @@ class ShoppingRepositoryIntegrityTest {
         val recent = repository.observeCatalogRecent().first()
         assertTrue(recent.size >= 3)
         assertEquals(listOf("Dritter", "Zweiter", "Erster"), recent.take(3).map { it.name })
+    }
+
+    @Test
+    fun backupExportAndReplaceRestoresListsItemsCatalogPricesAndLearnedPositions() = runBlocking {
+        val list1 = repository.createList("Rewe")
+        repository.addOrIncrementItemInList(list1, "Spülmittel", unitPrice = 1.99)
+        Thread.sleep(5)
+        repository.addOrIncrementItemInList(list1, "Bananen", unitPrice = 2.49, discountPercent = 10.0, isByWeight = true)
+        Thread.sleep(5)
+        repository.addOrIncrementItemInList(list1, "Flaschenpfand", unitPrice = -0.25)
+
+        val initial = repository.observeItemsForList(list1).first()
+        val byName = initial.associateBy { it.name }
+        val targetOrder = listOf(byName["Bananen"]!!, byName["Flaschenpfand"]!!, byName["Spülmittel"]!!)
+        repository.persistReorderedUncheckedItems(list1, targetOrder, movedIndex = 2)
+
+        // Check off Bananen to build purchaseCount for "Häufig"
+        val afterReorder = repository.observeItemsForList(list1).first()
+        repository.setItemChecked(afterReorder.first { it.name == "Bananen" }, true)
+
+        val json = repository.exportBackupJson()
+
+        // Import into a brand-new database (simulating restore on a new device)
+        val restoredDb = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java
+        )
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val restoredRepo = ShoppingRepository(restoredDb.shoppingDao())
+            val oldList = restoredRepo.createList("Altbestand")
+            restoredRepo.addOrIncrementItemInList(oldList, "Wird ersetzt")
+
+            restoredRepo.importBackupJson(json, BackupImportMode.REPLACE)
+
+            val summaries = restoredRepo.observeListSummaries().first()
+            assertEquals(1, summaries.size)
+            assertEquals("Rewe", summaries.first().name)
+            assertEquals(3, summaries.first().totalCount)
+            assertEquals(1, summaries.first().checkedCount)
+
+            val restoredItems = restoredRepo.observeItemsForList(summaries.first().id).first()
+            assertEquals(listOf("Flaschenpfand", "Spülmittel", "Bananen"), restoredItems.map { it.name })
+            val deposit = restoredItems.first { it.name == "Flaschenpfand" }
+            assertEquals(-0.25, deposit.unitPrice!!, 0.0001)
+            val bananas = restoredItems.first { it.name == "Bananen" }
+            assertEquals(2.49, bananas.unitPrice!!, 0.0001)
+            assertEquals(10.0, bananas.discountPercent, 0.0001)
+            assertTrue(bananas.isByWeight)
+            assertTrue(bananas.isChecked)
+
+            // Verify "Häufig" tab and "Aktuell" tab
+            val frequent = restoredRepo.observeCatalogFrequent().first()
+            assertEquals("Bananen", frequent.first().name)
+            assertEquals(1, frequent.first().purchaseCount)
+
+            val recent = restoredRepo.observeCatalogRecent().first()
+            assertEquals(3, recent.size)
+
+            // Verify learned supermarket aisle order applies to new lists after import
+            val newList = restoredRepo.createList("Neuer Einkauf")
+            restoredRepo.addOrIncrementItemInList(newList, "Spülmittel")
+            restoredRepo.addOrIncrementItemInList(newList, "Zucker")
+            restoredRepo.addOrIncrementItemInList(newList, "Bananen")
+            val newListItems = restoredRepo.observeItemsForList(newList).first()
+            assertEquals(listOf("Bananen", "Spülmittel", "Zucker"), newListItems.map { it.name })
+        } finally {
+            restoredDb.close()
+        }
+    }
+
+    @Test
+    fun backupImportMergePreservesExistingListsAndMergesCatalog() = runBlocking {
+        val list1 = repository.createList("Backup-Liste")
+        repository.addOrIncrementItemInList(list1, "Hafermilch", unitPrice = 1.49)
+        val milk = repository.observeItemsForList(list1).first().first()
+        repository.setItemChecked(milk, true)
+        repository.persistReorderedUncheckedItems(
+            list1,
+            listOf(milk.copy(isChecked = false)),
+            movedIndex = 0
+        )
+
+        val json = repository.exportBackupJson()
+
+        val targetDb = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            AppDatabase::class.java
+        )
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val targetRepo = ShoppingRepository(targetDb.shoppingDao())
+            val existingList = targetRepo.createList("Vorhandene Liste")
+            targetRepo.addOrIncrementItemInList(existingList, "Hafermilch", unitPrice = 1.29)
+
+            targetRepo.importBackupJson(json, BackupImportMode.MERGE)
+
+            val summaries = targetRepo.observeListSummaries().first()
+            assertEquals(2, summaries.size)
+            assertTrue(summaries.any { it.name == "Vorhandene Liste" })
+            assertTrue(summaries.any { it.name == "Backup-Liste" })
+
+            val frequent = targetRepo.observeCatalogFrequent().first()
+            assertEquals(1, frequent.size)
+            assertEquals("Hafermilch", frequent.first().name)
+            assertEquals(1, frequent.first().purchaseCount)
+            assertTrue(frequent.first().preferredPosition != null)
+        } finally {
+            targetDb.close()
+        }
     }
 }

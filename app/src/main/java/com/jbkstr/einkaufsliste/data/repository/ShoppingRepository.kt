@@ -1,5 +1,9 @@
 package com.jbkstr.einkaufsliste.data.repository
 
+import com.jbkstr.einkaufsliste.data.backup.BackupData
+import com.jbkstr.einkaufsliste.data.backup.BackupImportMode
+import com.jbkstr.einkaufsliste.data.backup.BackupListEntry
+import com.jbkstr.einkaufsliste.data.backup.BackupSerializer
 import com.jbkstr.einkaufsliste.data.local.CatalogItemEntity
 import com.jbkstr.einkaufsliste.data.local.PositionLearner
 import com.jbkstr.einkaufsliste.data.local.ShoppingDao
@@ -274,6 +278,44 @@ class ShoppingRepository(private val dao: ShoppingDao) {
 
     suspend fun deleteCatalogItem(item: CatalogItemEntity) {
         dao.deleteCatalogItem(item)
+    }
+
+    // --- Local backup & import ---
+
+    suspend fun exportBackup(): BackupData {
+        val lists = dao.getAllLists()
+        val itemsByListId = dao.getAllItems().groupBy { it.listId }
+        val catalogItems = dao.getAllCatalogItems()
+
+        val listEntries = lists.map { list ->
+            BackupListEntry(
+                list = list,
+                items = itemsByListId[list.id].orEmpty()
+            )
+        }
+
+        return BackupData(
+            schemaVersion = BackupSerializer.CURRENT_SCHEMA_VERSION,
+            exportedAt = System.currentTimeMillis(),
+            lists = listEntries,
+            catalogItems = catalogItems
+        )
+    }
+
+    suspend fun exportBackupJson(): String = BackupSerializer.toJson(exportBackup())
+
+    suspend fun importBackup(data: BackupData, mode: BackupImportMode) {
+        val pairs = data.lists.map { it.list to it.items }
+        when (mode) {
+            BackupImportMode.REPLACE -> dao.replaceAllFromBackup(pairs, data.catalogItems)
+            BackupImportMode.MERGE -> dao.mergeFromBackup(pairs, data.catalogItems)
+        }
+    }
+
+    suspend fun importBackupJson(rawJson: String, mode: BackupImportMode): BackupData {
+        val parsed = BackupSerializer.fromJson(rawJson)
+        importBackup(parsed, mode)
+        return parsed
     }
 
     private suspend fun recordPurchaseDelta(
