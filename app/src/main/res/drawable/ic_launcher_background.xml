@@ -4,7 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Warm paper-white canvas (Moss & Terracotta light surface) -->
     <path
-        android:fillColor="#446137"
+        android:fillColor="#F8F7F4"
         android:pathData="M0,0h108v108h-108z" />
 </vector>
