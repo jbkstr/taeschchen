@@ -4,21 +4,48 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Clean, modern shopping bag icon with terracotta checkmark -->
+
+    <!-- Peeking angled terracotta shopping list slip tucked cleanly inside the handle arch -->
+    <group
+        android:pivotX="54.4"
+        android:pivotY="47.8"
+        android:rotation="9">
+        <path
+            android:fillColor="#B55D43"
+            android:pathData="M50.40,40.20 L58.40,40.20 A2.30,2.30 0 0,1 60.70,42.50 L60.70,53.10 A2.30,2.30 0 0,1 58.40,55.40 L50.40,55.40 A2.30,2.30 0 0,1 48.10,53.10 L48.10,42.50 A2.30,2.30 0 0,1 50.40,40.20 Z" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M51.30,44.10 L57.50,44.10"
+            android:strokeColor="#F8F7F4"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.7" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M51.30,47.10 L55.90,47.10"
+            android:strokeColor="#F8F7F4"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.7" />
+    </group>
+
+    <!-- Deep moss arched tote handle -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M43,41 C43,31 47.5,27 54,27 C60.5,27 65,31 65,41"
-        android:strokeWidth="5"
-        android:strokeColor="#F8F7F4"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#F8F7F4"
-        android:pathData="M33,40 L75,40 C78,40 80.2,42.5 79.8,45.5 L76.6,73.5 C76.1,77.8 72.5,81 68.2,81 L39.8,81 C35.5,81 31.9,77.8 31.4,73.5 L28.2,45.5 C27.8,42.5 30,40 33,40 Z" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M45,60.5 L51.5,67 L64,53.5"
-        android:strokeWidth="5"
-        android:strokeColor="#B55D43"
+        android:pathData="M43.00,48.00 C43.00,26.62 65.00,26.62 65.00,48.00"
+        android:strokeColor="#446137"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:strokeWidth="4.1" />
+
+    <!-- Moss-green rounded mini shopping bag ("Täschchen") -->
+    <path
+        android:fillColor="#557845"
+        android:pathData="M37.10,47.50 L70.90,47.50 Q74.10,47.50 73.86,50.69 L72.52,68.43 Q71.80,78.00 62.20,78.00 L45.80,78.00 Q36.20,78.00 35.48,68.43 L34.14,50.69 Q33.90,47.50 37.10,47.50 Z" />
+
+    <!-- Warm paper-white checkmark centered on the bag front -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46.00,63.00 L51.40,68.40 L62.20,57.20"
+        android:strokeColor="#F8F7F4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.2" />
 </vector>

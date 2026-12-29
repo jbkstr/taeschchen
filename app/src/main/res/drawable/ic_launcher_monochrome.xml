@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Peeking angled shopping list slip separated cleanly above the bag rim -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M48.37,45.60 L49.01,41.58 A2.30,2.30 0 0,1 51.64,39.67 L59.54,40.92 A2.30,2.30 0 0,1 61.45,43.55 L61.13,45.60 Z" />
+
+    <!-- Arched tote handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43.00,48.00 C43.00,26.62 65.00,26.62 65.00,48.00"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.1" />
+
+    <!-- Shopping bag silhouette with negative-space checkmark cutout for Material You tinting -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M37.10,47.50 L70.90,47.50 Q74.10,47.50 73.86,50.69 L72.52,68.43 Q71.80,78.00 62.20,78.00 L45.80,78.00 Q36.20,78.00 35.48,68.43 L34.14,50.69 Q33.90,47.50 37.10,47.50 Z M47.48,61.52 L51.37,65.40 L60.69,55.74 A2.10,2.10 0 1,1 63.71,58.66 L52.91,69.86 A2.10,2.10 0 0,1 49.92,69.88 L44.52,64.48 A2.10,2.10 0 1,1 47.48,61.52 Z" />
+</vector>
