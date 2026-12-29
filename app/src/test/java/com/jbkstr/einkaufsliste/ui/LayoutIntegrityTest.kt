@@ -364,8 +364,20 @@ class LayoutIntegrityTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Über Täschchen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Täschchen App-Icon").assertIsDisplayed()
         composeRule.onNodeWithText("Datenschutzerklärung").assertIsDisplayed()
         composeRule.onNodeWithText("Nutzungsbedingungen").assertIsDisplayed()
+        composeRule.onNodeWithText("Lizenzen").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Lizenzen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Schriftart: Geologica").assertIsDisplayed()
+        composeRule.onNodeWithText("SIL OFL 1.1").assertIsDisplayed()
+        composeRule.onNodeWithText("AndroidX & Jetpack Compose").assertIsDisplayed()
+        composeRule.onNodeWithText("Vollständigen OFL-Lizenztext anzeigen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Lizenztext ausblenden").assertIsDisplayed()
+        composeRule.onNodeWithText("SIL OPEN FONT LICENSE Version 1.1", substring = true).assertExists()
     }
 
     @Test

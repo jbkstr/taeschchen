@@ -87,7 +87,7 @@ EinkaufslisteApp (DI container: AppDatabase, ShoppingRepository, ThemePreference
   - Members: `setThemeMode` (L30-34)
 - **`data/repository/ShoppingRepository.kt`** (623 lines): `ShoppingRepository` (L21-623)
   - Members: `observeListSummaries` (L23), `observeListById` (L25), `observeItemsForList` (L27), `observeCatalogFrequent` (L29), `observeCatalogRecent` (L31), `observeSavedListsWithItems` (L33), `createList` (L35-40), `renameList` (L42-46), `deleteList` (L48-50), `addOrIncrementItemInList` (L57-123), `decrementItemInList` (L129-143), `persistReorderedUncheckedItems` (L149-191), `toggleItemChecked` (L202-206), `setItemChecked` (L208-219), `updateItem` (L221-238), `deleteItem` (L240-243), `restoreItem` (L245-248), `setAllItemsChecked` (L254-273), `restoreItemsCheckedState` (L278-291), `clearAllPricesInList` (L297-303), `restoreItemPrices` (L308-318), `deleteAllItemsInList` (L324-330), `restoreItems` (L332-336), `saveListSnapshot` (L344-367), `renameSavedList` (L369-373), `deleteSavedList` (L375-377), `createShoppingListFromSaved` (L384-422), `updateCatalogItem` (L424-457), `deleteCatalogItem` (L459-461), `exportBackup` (L465-493), `exportBackupJson` (L495), `importBackup` (L497-504), `importBackupJson` (L506-510), `normalizeName` (L620-621)
-- **`ui/about/AboutScreen.kt`** (251 lines): `@Composable AboutScreen` (L49-193), `@Composable ExternalLinkRow` (L196-251)
+- **`ui/about/AboutScreen.kt`** (558 lines): `@Composable AboutScreen` (L114-289), `@Composable ExternalLinkRow` (L292-349), `@Composable LicensesBottomSheet` (L353-523), `@Composable LicenseEntryRow` (L526-558)
 - **`ui/catalog/AddItemsScreen.kt`** (699 lines): `@Composable AddItemsScreen` (L100-379), `@Composable CatalogItemRow` (L382-568), `@Composable EditCatalogItemBottomSheet` (L572-699)
 - **`ui/detail/ListDetailScreen.kt`** (1356 lines): `@Composable ListDetailScreen` (L127-722), `@Composable PriceSummaryBar` (L725-766), `@Composable PriceSummaryColumn` (L769-806), `@Composable SwipeableShoppingItemRow` (L810-912), `@Composable ShoppingItemRowContent` (L915-1067), `@Composable EditItemBottomSheet` (L1071-1283), `@Composable SaveListDialog` (L1286-1356)
 - **`ui/overview/ListsOverviewScreen.kt`** (570 lines): `@Composable ListsOverviewScreen` (L79-246), `@Composable ShoppingListCard` (L249-380), `@Composable EmptyListsState` (L383-418), `@Composable CreateListDialog` (L421-515), `@Composable RenameListDialog` (L518-570)
@@ -105,7 +105,7 @@ EinkaufslisteApp (DI container: AppDatabase, ShoppingRepository, ThemePreference
 - **`data/local/PositionLearnerTest.kt`** (97 lines, 4 tests): `PositionLearnerTest` (L9-97)
 - **`data/local/PriceCalculatorTest.kt`** (67 lines, 6 tests): `PriceCalculatorTest` (L7-67)
 - **`data/repository/ShoppingRepositoryIntegrityTest.kt`** (368 lines, 8 tests): `ShoppingRepositoryIntegrityTest` (L29-368)
-- **`ui/LayoutIntegrityTest.kt`** (426 lines, 9 tests): `LayoutIntegrityTest` (L46-426)
+- **`ui/LayoutIntegrityTest.kt`** (438 lines, 9 tests): `LayoutIntegrityTest` (L46-438)
 - **`ui/theme/ThemeContrastTest.kt`** (120 lines, 3 tests): `ThemeContrastTest` (L17-120)
 
 <!-- END GENERATED INDEX -->
