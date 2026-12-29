@@ -104,6 +104,7 @@ import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppDimens
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
+import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
@@ -795,7 +796,7 @@ private fun PriceSummaryColumn(
             text = PriceCalculator.formatEuro(amount),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = if (emphasized) FontWeight.Bold else FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
+                fontFeatureSettings = GeologicaFeatureSettings
             ),
             color = amountColor,
             textAlign = TextAlign.Center,
@@ -1029,7 +1030,7 @@ private fun ShoppingItemRowContent(
                         Text(
                             text = amountLabel,
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFeatureSettings = "tnum"
+                                fontFeatureSettings = GeologicaFeatureSettings
                             ),
                             color = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -1046,7 +1047,7 @@ private fun ShoppingItemRowContent(
                             text = PriceCalculator.formatEuro(totalPrice),
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum"
+                                fontFeatureSettings = GeologicaFeatureSettings
                             ),
                             color = priceColor,
                             maxLines = 1

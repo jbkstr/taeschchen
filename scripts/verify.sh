@@ -109,17 +109,17 @@ else
   fi
 fi
 
-# 6. All 4 Plus Jakarta Sans TTF font files exist
+# 6. All 4 Geologica TTF font files exist
 FONTS_OK=true
 for weight in regular medium semibold bold; do
-  font_file="app/src/main/res/font/plus_jakarta_sans_${weight}.ttf"
+  font_file="app/src/main/res/font/geologica_${weight}.ttf"
   if [ ! -s "$font_file" ]; then
     fail "Missing or empty font file: $font_file"
     FONTS_OK=false
   fi
 done
 if [ "$FONTS_OK" = true ]; then
-  pass "All 4 Plus Jakarta Sans font files are present"
+  pass "All 4 Geologica font files are present"
 fi
 
 # 7. All 15 Material 3 typography styles defined in Type.kt
@@ -132,7 +132,7 @@ for style in displayLarge displayMedium displaySmall headlineLarge headlineMediu
   fi
 done
 if [ "$TYPO_OK" = true ]; then
-  pass "All 15 Material 3 typography styles are configured with Plus Jakarta Sans"
+  pass "All 15 Material 3 typography styles are configured with Geologica"
 fi
 
 # 8. Light & night window themes set windowBackground (prevents white edges in dark mode)
@@ -176,7 +176,7 @@ if [ "$STRICT" = true ]; then
 
   # 11. No system font fallbacks in UI code
   if grep -RnqE 'FontFamily\.(Default|SansSerif)' app/src/main/java; then
-    fail "[strict] System font fallback (FontFamily.Default/SansSerif) found — use PlusJakartaSans"
+    fail "[strict] System font fallback (FontFamily.Default/SansSerif) found — use Geologica"
   else
     pass "[strict] No system font fallbacks in production code"
   fi

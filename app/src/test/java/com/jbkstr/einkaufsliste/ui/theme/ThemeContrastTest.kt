@@ -86,7 +86,12 @@ class ThemeContrastTest {
         )
 
         for ((name, style) in allStyles) {
-            assertEquals("$name must use PlusJakartaSans", PlusJakartaSans, style.fontFamily)
+            assertEquals("$name must use Geologica", Geologica, style.fontFamily)
+            assertEquals(
+                "$name must enable global tnum and ss01 OpenType features",
+                GeologicaFeatureSettings,
+                style.fontFeatureSettings
+            )
             val platformStyle = style.platformStyle
             assertNotNull("$name must define platformStyle", platformStyle)
             assertEquals(
@@ -97,13 +102,18 @@ class ThemeContrastTest {
             val lineHeightStyle = style.lineHeightStyle
             assertNotNull("$name must define lineHeightStyle", lineHeightStyle)
             assertEquals(
+                "$name must use LineHeightStyle.Alignment.Center for Geologica symmetric metrics",
+                LineHeightStyle.Alignment.Center,
+                lineHeightStyle?.alignment
+            )
+            assertEquals(
                 "$name must use LineHeightStyle.Trim.None for optical vertical centering",
                 LineHeightStyle.Trim.None,
                 lineHeightStyle?.trim
             )
             assertTrue(
-                "$name lineHeight (${style.lineHeight.value}) must exceed natural Plus Jakarta Sans height (${style.fontSize.value * 1.26f})",
-                style.lineHeight.value > style.fontSize.value * 1.26f
+                "$name lineHeight (${style.lineHeight.value}) must exceed natural Geologica height (${style.fontSize.value * 1.25f})",
+                style.lineHeight.value > style.fontSize.value * 1.25f
             )
         }
     }

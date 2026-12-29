@@ -11,7 +11,7 @@ A lean, 100% local Android shopping list app built with Kotlin, Jetpack Compose,
   - Support for **negative prices** (e.g., bottle deposits or coupons), **percentage discounts**, and **weight-based pricing (kg / €/kg)**
   - **Self-learning supermarket order**: Long-press and drag items to reorder — Täschchen automatically remembers your personal aisle sequence for future lists
 - **Local Item History**: *Frequent* (backed by actual purchase tracking) and *Recent* tabs with inline `−` / `+` steppers (0.1 kg steps for weight items).
-- **Design**: Calm *Moss & Terracotta* palette on neutral light/dark backgrounds, Liquid Glass controls, bundled *Plus Jakarta Sans* typography, and smooth transitions.
+- **Design**: Calm *Moss & Terracotta* palette on neutral light/dark backgrounds, Liquid Glass controls, bundled *Geologica* (`SHRP=100`, `CRSV=0`, `ss01`, `tnum`) typography, and smooth transitions.
 
 ## Quality & Verification
 Run static integrity checks locally:

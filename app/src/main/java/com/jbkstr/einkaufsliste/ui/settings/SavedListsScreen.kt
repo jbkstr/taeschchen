@@ -70,6 +70,7 @@ import com.jbkstr.einkaufsliste.data.local.SavedListWithItems
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppDimens
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
+import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
@@ -336,7 +337,7 @@ private fun SavedListCard(
                 Text(
                     text = if (savedDateText != null) "$itemCountLabel · $savedDateText" else itemCountLabel,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFeatureSettings = "tnum"
+                        fontFeatureSettings = GeologicaFeatureSettings
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -346,7 +347,7 @@ private fun SavedListCard(
                         text = PriceCalculator.formatEuro(totalAmount),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
+                            fontFeatureSettings = GeologicaFeatureSettings
                         ),
                         color = if (totalAmount < 0.0) semantic.negativePrice else MaterialTheme.colorScheme.primary
                     )
@@ -414,7 +415,7 @@ private fun SavedListPreviewBottomSheet(
                             text = PriceCalculator.formatEuro(totalAmount),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum"
+                                fontFeatureSettings = GeologicaFeatureSettings
                             ),
                             color = if (totalAmount < 0.0) semantic.negativePrice else MaterialTheme.colorScheme.primary
                         )
@@ -481,7 +482,7 @@ private fun SavedListPreviewBottomSheet(
                                 Text(
                                     text = amountLabel,
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFeatureSettings = "tnum"
+                                        fontFeatureSettings = GeologicaFeatureSettings
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -494,7 +495,7 @@ private fun SavedListPreviewBottomSheet(
                                     text = PriceCalculator.formatEuro(itemTotal),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = FontWeight.SemiBold,
-                                        fontFeatureSettings = "tnum"
+                                        fontFeatureSettings = GeologicaFeatureSettings
                                     ),
                                     color = if (itemTotal < 0.0) {
                                         semantic.negativePrice

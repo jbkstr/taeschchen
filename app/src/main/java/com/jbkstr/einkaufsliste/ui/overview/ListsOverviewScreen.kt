@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jbkstr.einkaufsliste.data.local.ShoppingListSummary
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
+import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
@@ -369,7 +370,7 @@ private fun ShoppingListCard(
                 Text(
                     text = "${summary.checkedCount}/${summary.totalCount}",
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFeatureSettings = "tnum"
+                        fontFeatureSettings = GeologicaFeatureSettings
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

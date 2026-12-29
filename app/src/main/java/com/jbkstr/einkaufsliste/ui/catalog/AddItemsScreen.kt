@@ -81,6 +81,7 @@ import com.jbkstr.einkaufsliste.data.local.ShoppingItemEntity
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppDimens
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
+import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
@@ -452,7 +453,7 @@ private fun CatalogItemRow(
                     Text(
                         text = subtitleParts.joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFeatureSettings = "tnum"
+                            fontFeatureSettings = GeologicaFeatureSettings
                         ),
                         color = if ((item.lastUnitPrice ?: 0.0) < 0.0) semantic.negativePrice
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -494,7 +495,7 @@ private fun CatalogItemRow(
                         text = qtyLabel,
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
+                            fontFeatureSettings = GeologicaFeatureSettings
                         ),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         textAlign = TextAlign.Center,

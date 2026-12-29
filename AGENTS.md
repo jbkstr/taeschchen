@@ -23,9 +23,9 @@ This document defines the binding rules, architectural decisions, and quality ch
   - **No Dynamic Color** (`dynamicLightColorScheme` / `dynamicDarkColorScheme`), so the system wallpaper never overrides the custom palette.
   - **Contrast**: All key text/surface combinations MUST meet at least **WCAG AA (≥ 4.5:1)** (enforced by `ThemeContrastTest`).
 - **Typography** (`ui/theme/Type.kt`):
-  - Bundled **Plus Jakarta Sans** (`app/src/main/res/font/plus_jakarta_sans_*.ttf`) across **all 15** Material 3 typography styles (including `titleSmall` for tab headers).
+  - Bundled **Geologica** (`app/src/main/res/font/geologica_*.ttf`, static weights `400–700` instantiated at `SHRP = 100`, `CRSV = 0`, `slnt = 0` with OpenType `ss01` and `tnum` frozen into the default `cmap`) across **all 15** Material 3 typography styles (including `titleSmall` for tab headers).
   - No system font fallbacks (`FontFamily.Default` / `FontFamily.SansSerif`).
-  - Prices, quantities, and counters use tabular figures (`fontFeatureSettings = "tnum"`).
+  - Tabular figures (`tnum`) and Stylistic Set 01 (`ss01`) are enabled globally across all 15 typography styles (`fontFeatureSettings = GeologicaFeatureSettings`).
 - **Unified Shape System & Shared Components** (`ui/theme/Shapes.kt`, `ui/theme/Components.kt`, `ui/theme/Theme.kt`):
   - All corner radii MUST come from `AppShapes` (`EinkaufslisteShapes` bound in `EinkaufslisteTheme`) — never instantiate ad-hoc `RoundedCornerShape(...)` in screen files (enforced by `./scripts/verify.sh --strict`):
     - `AppShapes.Inner` (`12.dp`): inner nested segments, suggestion chips, and embedded controls inside `16.dp` containers (optical concentricity: `outer - padding = inner`).

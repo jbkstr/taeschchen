@@ -179,7 +179,7 @@ fun TaeschchenTonalTextField(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (tabularNumbers) FontWeight.Medium else FontWeight.Normal,
                 textAlign = textAlign,
-                fontFeatureSettings = if (tabularNumbers) "tnum" else null
+                fontFeatureSettings = GeologicaFeatureSettings
             )
 
             BasicTextField(
@@ -256,7 +256,7 @@ fun TaeschchenTonalTextField(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (tabularNumbers) FontWeight.Medium else FontWeight.Normal,
                 textAlign = textAlign,
-                fontFeatureSettings = if (tabularNumbers) "tnum" else null
+                fontFeatureSettings = GeologicaFeatureSettings
             )
 
             BasicTextField(
@@ -388,7 +388,7 @@ fun TaeschchenSignTogglePill(
             text = if (isNegative) "−" else "+/−",
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
+                fontFeatureSettings = GeologicaFeatureSettings
             ),
             color = fgColor,
             textAlign = TextAlign.Center,
@@ -447,7 +447,7 @@ fun TaeschchenQuantityStepperField(
         color = colors.onSurface,
         fontWeight = FontWeight.Medium,
         textAlign = TextAlign.Center,
-        fontFeatureSettings = "tnum"
+        fontFeatureSettings = GeologicaFeatureSettings
     )
 
     Column(modifier = modifier) {
@@ -684,7 +684,7 @@ fun TaeschchenSummaryCard(
             text = value,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
+                fontFeatureSettings = GeologicaFeatureSettings
             ),
             color = MaterialTheme.colorScheme.onPrimaryContainer
         )
