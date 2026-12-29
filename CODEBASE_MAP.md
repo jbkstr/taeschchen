@@ -105,7 +105,7 @@ EinkaufslisteApp (DI container: AppDatabase, ShoppingRepository, ThemePreference
 - **`data/local/PositionLearnerTest.kt`** (97 lines, 4 tests): `PositionLearnerTest` (L9-97)
 - **`data/local/PriceCalculatorTest.kt`** (67 lines, 6 tests): `PriceCalculatorTest` (L7-67)
 - **`data/repository/ShoppingRepositoryIntegrityTest.kt`** (368 lines, 8 tests): `ShoppingRepositoryIntegrityTest` (L29-368)
-- **`ui/LayoutIntegrityTest.kt`** (438 lines, 9 tests): `LayoutIntegrityTest` (L46-438)
+- **`ui/LayoutIntegrityTest.kt`** (441 lines, 9 tests): `LayoutIntegrityTest` (L46-441)
 - **`ui/theme/ThemeContrastTest.kt`** (120 lines, 3 tests): `ThemeContrastTest` (L17-120)
 
 <!-- END GENERATED INDEX -->
