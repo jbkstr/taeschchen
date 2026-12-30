@@ -4,6 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +82,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -822,6 +825,16 @@ private fun SwipeableShoppingItemRow(
     val currentOnToggleCheckedBySwipe by rememberUpdatedState(onToggleCheckedBySwipe)
     val currentOnDeleteBySwipe by rememberUpdatedState(onDeleteBySwipe)
 
+    // Material 3 may ask confirmValueChange several times per swipe, e.g. when the row is dragged all the
+    // way to the edge. The action must run only once, or a single purchase would be counted repeatedly.
+    var swipeActionDone by remember { mutableStateOf(false) }
+    fun runSwipeActionOnce(action: () -> Unit) {
+        if (!swipeActionDone) {
+            swipeActionDone = true
+            action()
+        }
+    }
+
     // Deliberately not rememberSwipeToDismissBoxState(): it is saveable, and LazyColumn restores saved
     // state per item key. An item brought back by undo keeps its id, so its row would come back dismissed.
     val density = LocalDensity.current
@@ -833,11 +846,11 @@ private fun SwipeableShoppingItemRow(
             confirmValueChange = { value ->
                 when (value) {
                     SwipeToDismissBoxValue.StartToEnd -> {
-                        currentOnToggleCheckedBySwipe()
+                        runSwipeActionOnce { currentOnToggleCheckedBySwipe() }
                         false
                     }
                     SwipeToDismissBoxValue.EndToStart -> {
-                        currentOnDeleteBySwipe()
+                        runSwipeActionOnce { currentOnDeleteBySwipe() }
                         true
                     }
                     SwipeToDismissBoxValue.Settled -> false
@@ -851,7 +864,13 @@ private fun SwipeableShoppingItemRow(
         state = dismissState,
         enableDismissFromStartToEnd = swipeEnabled,
         enableDismissFromEndToStart = swipeEnabled,
-        modifier = modifier,
+        modifier = modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                // Initial pass: only observes the start of a new gesture, never consumes it
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                swipeActionDone = false
+            }
+        },
         backgroundContent = {
             val direction = dismissState.dismissDirection
             val bgColor by animateColorAsState(

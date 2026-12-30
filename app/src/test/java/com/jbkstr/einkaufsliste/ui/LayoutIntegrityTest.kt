@@ -325,6 +325,65 @@ class LayoutIntegrityTest {
     }
 
     @Test
+    fun swipingRowIntoCartCountsOnePurchase() {
+        assertSwipesIntoCartAndBackCountOnce(dragDistance = 700f)
+    }
+
+    @Test
+    fun draggingRowToTheRightEdgeCountsOnePurchase() {
+        assertSwipesIntoCartAndBackCountOnce(dragDistance = 2000f)
+    }
+
+    /** Swipes "Bananen" into the cart, undoes it, swipes it in again and back out, checking the count each time. */
+    private fun assertSwipesIntoCartAndBackCountOnce(dragDistance: Float) {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.49)
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        fun swipeRow() {
+            composeRule.onNodeWithText("Bananen").performTouchInput {
+                swipeRight(startX = centerX, endX = centerX + dragDistance)
+            }
+            composeRule.waitForIdle()
+        }
+
+        fun assertState(step: String, checked: Boolean, purchases: Int) = runBlocking {
+            val item = repository.observeItemsForList(listId).first().first { it.name == "Bananen" }
+            val catalogItem = db.shoppingDao().getAllCatalogItems().first { it.name == "Bananen" }
+            assertEquals("$step: checked", checked, item.isChecked)
+            assertEquals("$step: purchases", purchases, catalogItem.purchaseCount)
+        }
+
+        swipeRow()
+        assertState("into cart", checked = true, purchases = 1)
+
+        composeRule.onNodeWithText("Rückgängig").performClick()
+        composeRule.waitForIdle()
+        assertState("undo", checked = false, purchases = 0)
+
+        swipeRow()
+        assertState("into cart again", checked = true, purchases = 1)
+
+        swipeRow()
+        assertState("out of cart", checked = false, purchases = 0)
+    }
+
+    @Test
     fun addItemsScreenShowsOnlyFrequentAndRecentWithStepper() {
         val listId = runBlocking {
             val id = repository.createList("Lidl")
