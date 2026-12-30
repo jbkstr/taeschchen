@@ -29,10 +29,12 @@ import com.jbkstr.einkaufsliste.ui.theme.EinkaufslisteTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.abs
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,6 +53,16 @@ class LayoutIntegrityTest {
     private lateinit var db: AppDatabase
     private lateinit var repository: ShoppingRepository
 
+    // Lets a test keep database writes pending, like a device where they take longer than an animation
+    @Volatile
+    private var holdTransactions = false
+    private val heldTransactions = ConcurrentLinkedQueue<Runnable>()
+
+    private fun releaseTransactions() {
+        holdTransactions = false
+        while (true) (heldTransactions.poll() ?: break).run()
+    }
+
     @Before
     fun setup() {
         db = Room.inMemoryDatabaseBuilder(
@@ -59,7 +71,7 @@ class LayoutIntegrityTest {
         )
             .allowMainThreadQueries()
             .setQueryExecutor { it.run() }
-            .setTransactionExecutor { it.run() }
+            .setTransactionExecutor { if (holdTransactions) heldTransactions += it else it.run() }
             .build()
         repository = ShoppingRepository(db.shoppingDao())
     }
@@ -239,6 +251,77 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithContentDescription("Bananen aus Einkaufswagen entfernen").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Bananen in den Einkaufswagen").assertIsDisplayed()
+    }
+
+    @Test
+    fun undoAfterSwipeDeleteBringsRowBackIntoView() {
+        assertUndoAfterSwipeDeleteRestoresRow(checked = false, slowDatabase = true)
+    }
+
+    @Test
+    fun undoAfterSwipeDeleteBringsCheckedRowBackIntoView() {
+        assertUndoAfterSwipeDeleteRestoresRow(checked = true, slowDatabase = true)
+    }
+
+    @Test
+    fun undoAfterDraggingRowToTheEdgeBringsItBackIntoView() {
+        assertUndoAfterSwipeDeleteRestoresRow(checked = false, slowDatabase = false)
+    }
+
+    /**
+     * Deletes "Bananen" by swipe, taps undo, and expects the row at its original position, twice in a row.
+     *
+     * The row only counts as dismissed once it has fully reached the edge. That happens when the swipe
+     * animation finishes before the database write does ([slowDatabase], which can happen on a device),
+     * or when the finger drags the row all the way.
+     */
+    private fun assertUndoAfterSwipeDeleteRestoresRow(checked: Boolean, slowDatabase: Boolean) {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            repository.addOrIncrementItemInList(id, "Hafermilch", unitPrice = 1.49)
+            if (checked) {
+                val bananas = repository.observeItemsForList(id).first().first { it.name == "Bananen" }
+                repository.setItemChecked(bananas, true)
+            }
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val originalBounds = composeRule.onNodeWithText("Bananen").getUnclippedBoundsInRoot()
+
+        // The second round proves that the restored row can be swiped and undone again
+        repeat(2) {
+            holdTransactions = slowDatabase
+            composeRule.onNodeWithText("Bananen").performTouchInput {
+                swipeLeft(startX = centerX, endX = centerX - if (slowDatabase) 600f else 2000f)
+            }
+            composeRule.waitForIdle()
+            releaseTransactions()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("Bananen").assertDoesNotExist()
+            composeRule.onNodeWithText("„Bananen“ gelöscht").assertIsDisplayed()
+
+            composeRule.onNodeWithText("Rückgängig").performClick()
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("Bananen").assertIsDisplayed()
+            assertEquals(
+                originalBounds,
+                composeRule.onNodeWithText("Bananen").getUnclippedBoundsInRoot()
+            )
+        }
     }
 
     @Test
