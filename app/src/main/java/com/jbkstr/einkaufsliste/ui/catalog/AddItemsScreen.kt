@@ -305,6 +305,8 @@ fun AddItemsScreen(
                         activeListItem = listItem,
                         showPurchaseBadge = page == 0 && catalogItem.purchaseCount > 0,
                         onIncrement = {
+                            // A new entry completes the search; quantity changes keep it for further taps
+                            if (listItem == null) searchQuery = ""
                             scope.launch {
                                 repository.addOrIncrementItemInList(
                                     listId = listId,

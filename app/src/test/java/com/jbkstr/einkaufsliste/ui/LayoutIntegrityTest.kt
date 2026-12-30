@@ -547,6 +547,52 @@ class LayoutIntegrityTest {
     }
 
     @Test
+    fun addingSuggestionClearsSearchButChangingQuantityKeepsIt() {
+        val listId = runBlocking {
+            // The other list only fills the catalog, so both items show up as suggestions
+            val otherListId = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(otherListId, "Tomaten")
+            repository.addOrIncrementItemInList(otherListId, "Gurke")
+            repository.createList("Lidl")
+        }
+        fun quantities() = runBlocking {
+            repository.observeItemsForList(listId).first().associate { it.name to it.quantity }
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                AddItemsScreen(listId = listId, repository = repository, onDone = {})
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.waitForIdle()
+
+        // Adding a suggestion that is not on the list yet clears the search and keeps the focus
+        val input = composeRule.onNode(hasSetTextAction())
+        input.performTextInput("Toma")
+        composeRule.onNodeWithText("Gurke").assertDoesNotExist()
+        composeRule.onNodeWithText("Tomaten").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Suchen").assertIsDisplayed()
+        composeRule.onNodeWithText("Gurke").assertIsDisplayed()
+        input.assertIsFocused()
+        assertEquals(mapOf("Tomaten" to 1.0), quantities())
+
+        // Changing the quantity of an item on the list keeps the search, via the stepper and the row
+        input.performTextInput("Toma")
+        composeRule.onNodeWithContentDescription("Anzahl erhöhen").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tomaten").performClick()
+        composeRule.waitForIdle()
+        assertEquals(mapOf("Tomaten" to 3.0), quantities())
+        composeRule.onNodeWithContentDescription("Anzahl verringern").performClick()
+        composeRule.waitForIdle()
+        assertEquals(mapOf("Tomaten" to 2.0), quantities())
+        composeRule.onNodeWithText("Toma").assertIsDisplayed()
+        composeRule.onNodeWithText("Gurke").assertDoesNotExist()
+    }
+
+    @Test
     fun settingsScreenRendersAppearanceAndBackupOptions() {
         composeRule.setContent {
             EinkaufslisteTheme(themeMode = ThemeMode.SYSTEM) {
