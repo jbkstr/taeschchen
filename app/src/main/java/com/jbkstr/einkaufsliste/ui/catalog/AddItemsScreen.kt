@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -46,7 +48,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -65,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +86,7 @@ import com.jbkstr.einkaufsliste.ui.theme.AppDimens
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
+import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenFieldUnitSuffix
@@ -164,41 +168,36 @@ fun AddItemsScreen(
                     IconButton(onClick = onDone) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Zurück"
+                            contentDescription = "Zurück",
+                            tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
-
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Neuer Artikel oder suchen") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Leeren")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = AppShapes.Pill,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { addQuickFromQuery() }),
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 6.dp)
-                            .focusRequester(focusRequester)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Hinzufügen",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
+                SearchCard(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onSubmit = addQuickFromQuery,
+                    focusRequester = focusRequester,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("search_card")
+                )
+
                 TabRow(
                     selectedTabIndex = pagerState.currentPage,
-                    containerColor = MaterialTheme.colorScheme.background
+                    // Transparent, so the tabs do not cut off the soft shadow of the search card
+                    containerColor = Color.Transparent
                 ) {
                     Tab(
                         selected = pagerState.currentPage == 0,
@@ -372,6 +371,89 @@ fun AddItemsScreen(
             dismissButton = {
                 TextButton(onClick = { deleteCatalogTarget = null }) {
                     Text("Abbrechen")
+                }
+            }
+        )
+    }
+}
+
+/** Matches the height of the price summary card in the list detail screen at default font size. */
+private val SearchCardMinHeight = 64.dp
+
+/**
+ * Search input styled like the price summary card in the list detail screen (same glass, size, and position).
+ */
+@Composable
+private fun SearchCard(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    focusRequester: FocusRequester,
+    modifier: Modifier = Modifier
+) {
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = MaterialTheme.colorScheme.onSurface
+    )
+    LiquidGlassSurface(
+        modifier = modifier,
+        shape = AppShapes.Card,
+        tinted = true,
+        elevation = 10.dp,
+        opaqueBase = MaterialTheme.colorScheme.background
+    ) {
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = textStyle,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+            // The decoration spans the whole card, so a tap anywhere on it focuses the input
+            decorationBox = { innerTextField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SearchCardMinHeight)
+                        .padding(start = 14.dp, end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // Puts the text in line with the screen title and the item names below
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "Suchen",
+                                style = textStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        innerTextField()
+                    }
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Leeren",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         )

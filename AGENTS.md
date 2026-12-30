@@ -31,9 +31,9 @@ This document defines the binding rules, architectural decisions, and quality ch
     - `AppShapes.Inner` (`12.dp`): inner nested segments, suggestion chips, and embedded controls inside `16.dp` containers (optical concentricity: `outer - padding = inner`).
     - `AppShapes.Control` (`16.dp`): all form inputs, steppers, toggles, modal action buttons, snackbars, and compact tiles.
     - `AppShapes.Menu` (`20.dp`): all dropdown / popup menus.
-    - `AppShapes.Card` (`24.dp`): all cards, price summary bar, and `LiquidGlassSurface` panels.
+    - `AppShapes.Card` (`24.dp`): all cards, price summary bar, search card, and `LiquidGlassSurface` panels.
     - `AppShapes.Modal` (`28.dp`) / `AppShapes.Sheet` (`28.dp` top): dialogs, bottom sheets, and `LiquidGlassFab`.
-    - `AppShapes.Pill` (`CircleShape`): circular badges, checkboxes, progress tracks, and pill search bar.
+    - `AppShapes.Pill` (`CircleShape`): circular badges, checkboxes, and progress tracks.
   - **Shared primitives**: Always use `TaeschchenDropdownMenu` (never raw `DropdownMenu`) and `TaeschchenModalBottomSheet` (never raw `ModalBottomSheet`) outside `ui/theme/Components.kt` (enforced by `./scripts/verify.sh --strict`).
   - **Soft Tonal Form Language (Item Editors & Sheets)**: Item edit sheets (`EditItemBottomSheet`, `EditCatalogItemBottomSheet`) use soft tonal `surfaceContainerHigh` controls (`AppDimens.ControlHeight = 52.dp`, `AppShapes.Control = 16.dp`) with external labels (`TaeschchenFieldLabel`) so side-by-side controls align on the exact same baseline, integrated inner pills (`TaeschchenSignTogglePill`, `TaeschchenQuantityStepperField`, `TaeschchenUnitModeToggle`), flat tonal summary cards (`TaeschchenSummaryCard` — no `LiquidGlassSurface` shadows inside flat sheets), and balanced `TaeschchenSecondaryButton` / `TaeschchenPrimaryButton` footers.
 - **Transitions & Dark Mode**:
@@ -41,6 +41,7 @@ This document defines the binding rules, architectural decisions, and quality ch
   - Both `res/values/themes.xml` and `res/values-night/themes.xml` as well as `window.setBackgroundDrawable(...)` must set the matching background color so white edges never flash in dark mode.
 - **UX Details**:
   - `+ Neue Liste`, rename dialogs, and `+ Hinzufügen` immediately focus the text input and open the keyboard.
+  - The Add Items screen shares the header of the list detail screen (same back arrow position, title “Hinzufügen”); its search card (“Suchen”) matches the price summary card in style, size, and position.
   - The Add Items screen has only the **Häufig** and **Aktuell** tabs (no local-storage hint texts), with a `−` / `+` stepper per item (**0.1 kg steps** for weight-based items).
   - Swipe gestures in the shopping list (*In cart* / *Delete*) always show a short **Undo** snackbar.
   - Checked items are visually dimmed/struck through and automatically sorted to the bottom of the **same** list.
