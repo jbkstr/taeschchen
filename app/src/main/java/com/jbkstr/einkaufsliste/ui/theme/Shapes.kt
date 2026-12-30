@@ -25,7 +25,7 @@ object AppShapes {
     /** 20dp — all dropdown / popup menus across lists, overview cards, saved lists & catalog. */
     val Menu: RoundedCornerShape = RoundedCornerShape(20.dp)
 
-    /** 24dp — all cards, price summary bar & Liquid Glass surfaces. */
+    /** 24dp — all cards, price summary bar, search card & Liquid Glass surfaces. */
     val Card: RoundedCornerShape = RoundedCornerShape(24.dp)
 
     /** 28dp — modal dialogs & floating hero actions (Liquid Glass FAB). */
@@ -34,7 +34,7 @@ object AppShapes {
     /** Top-only 28dp — all modal bottom sheets. */
     val Sheet: RoundedCornerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-    /** Full pill / circular — checkboxes, circular badges, progress tracks, search pill. */
+    /** Full pill / circular — checkboxes, circular badges, progress tracks. */
     val Pill: Shape = CircleShape
 }
 

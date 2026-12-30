@@ -1,17 +1,24 @@
 package com.jbkstr.einkaufsliste.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -486,6 +493,57 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("kg").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Letzter KG-Preis (€/kg)").assertIsDisplayed()
+    }
+
+    @Test
+    fun addItemsHeaderMatchesListDetailHeader() {
+        val listId = runBlocking { repository.createList("Lidl") }
+        var showAddItems by mutableStateOf(false)
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                if (showAddItems) {
+                    AddItemsScreen(listId = listId, repository = repository, onDone = {})
+                } else {
+                    ListDetailScreen(
+                        listId = listId,
+                        repository = repository,
+                        onBack = {},
+                        onOpenAddItems = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val listBack = composeRule.onNodeWithContentDescription("Zurück").getUnclippedBoundsInRoot()
+        val listTitle = composeRule.onNodeWithText("Lidl").getUnclippedBoundsInRoot()
+        val priceCard = composeRule.onNodeWithTag("price_summary_card").getUnclippedBoundsInRoot()
+
+        showAddItems = true
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.waitForIdle()
+        val addTitle = composeRule.onNodeWithText("Hinzufügen").getUnclippedBoundsInRoot()
+        assertEquals(listBack, composeRule.onNodeWithContentDescription("Zurück").getUnclippedBoundsInRoot())
+        assertEquals(listTitle.left, addTitle.left)
+        assertEquals(listTitle.top, addTitle.top)
+        assertEquals(priceCard, composeRule.onNodeWithTag("search_card").getUnclippedBoundsInRoot())
+
+        // The input is focused right away, filters or offers a new item, and can be cleared again
+        val input = composeRule.onNode(hasSetTextAction())
+        composeRule.onNodeWithText("Suchen").assertIsDisplayed()
+        input.assertIsFocused()
+        input.performTextInput("Gurke")
+        composeRule.onNodeWithText("Suchen").assertDoesNotExist()
+        composeRule.onNodeWithText("„Gurke“ hinzufügen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Leeren").performClick()
+        composeRule.onNodeWithText("Suchen").assertIsDisplayed()
+
+        input.performTextInput("Gurke")
+        input.performImeAction()
+        composeRule.waitForIdle()
+        val names = runBlocking { repository.observeItemsForList(listId).first().map { it.name } }
+        assertEquals(listOf("Gurke"), names)
     }
 
     @Test
