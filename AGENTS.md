@@ -56,7 +56,7 @@ This document defines the binding rules, architectural decisions, and quality ch
 - **Price, discount & weight logic** (`PriceCalculator.kt`):
   - Formula: `(unit price or price per kg) × (quantity or weight in kg) × (1 − discount% / 100)`.
   - **Negative prices** (e.g., bottle deposit `-0.25 €`, vouchers) are explicitly supported and subtracted properly.
-  - Price summary (*Nicht markiert*, *Markiert*, *Gesamt*) stays permanently visible in the list detail view.
+  - Price summary (*Nicht markiert*, *Markiert*, *Gesamt*) stays permanently visible in the list detail view as a floating card; rows fade out softly while scrolling behind it.
   - The edit bottom sheet has **no** discount preset chips; next to the half-width discount input sits the `Menge / kg` toggle (switching `Einzelpreis (€)` ↔ `KG-Preis (€/kg)` and hiding the `−`/`+` buttons in `kg` mode).
 - **Self-learning supermarket order** (`PositionLearner.kt`, `ShoppingRepository.kt`):
   - Unchecked items can be reordered via long-press drag & drop (`SwipeToDismissBox` is locked while dragging).

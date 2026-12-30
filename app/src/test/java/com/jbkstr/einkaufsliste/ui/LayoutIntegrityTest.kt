@@ -3,7 +3,9 @@ package com.jbkstr.einkaufsliste.ui
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -381,6 +383,52 @@ class LayoutIntegrityTest {
 
         swipeRow()
         assertState("out of cart", checked = false, purchases = 0)
+    }
+
+    @Test
+    fun rowsScrollBehindFloatingPriceSummaryWithoutReceivingItsTouches() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repeat(30) { repository.addOrIncrementItemInList(id, "Artikel $it", unitPrice = 1.0) }
+            id
+        }
+
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                ListDetailScreen(
+                    listId = listId,
+                    repository = repository,
+                    onBack = {},
+                    onOpenAddItems = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val summaryBefore = composeRule.onNodeWithText("Gesamt").getUnclippedBoundsInRoot()
+        val firstRow = composeRule.onNodeWithText("Artikel 0").getUnclippedBoundsInRoot()
+        assertTrue("First row must start below the price summary", firstRow.top > summaryBefore.bottom)
+
+        // Scroll until the first row sits right behind the price summary
+        val distance = firstRow.top - summaryBefore.top
+        composeRule.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, with(composeRule.density) { distance.toPx() })
+        }
+        composeRule.waitForIdle()
+
+        val summaryAfter = composeRule.onNodeWithText("Gesamt").getUnclippedBoundsInRoot()
+        val scrolledRow = composeRule.onNodeWithText("Artikel 0").getUnclippedBoundsInRoot()
+        assertTrue("Price summary must stay in place", summaryAfter == summaryBefore)
+        assertTrue(
+            "Row (${scrolledRow.top}) must scroll behind the price summary (${summaryAfter.top})",
+            abs(scrolledRow.top.value - summaryAfter.top.value) <= 1f
+        )
+
+        // Tapping the price summary must not open the row hidden behind it
+        composeRule.onNodeWithText("Gesamt").performTouchInput { click() }
+        composeRule.mainClock.advanceTimeBy(250)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Einzelpreis (€)").assertDoesNotExist()
     }
 
     @Test

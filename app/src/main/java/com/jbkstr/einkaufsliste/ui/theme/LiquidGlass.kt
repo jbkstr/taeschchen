@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 /**
  * Liquid Glass surface with neutral base tones and a subtle specular border.
  * When tinted=true (e.g., price summary bar), adds a soft moss green tint.
+ * The glass is translucent; pass opaqueBase when content scrolls behind the surface.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -33,6 +34,7 @@ fun LiquidGlassSurface(
     shape: Shape = AppShapes.Card,
     tinted: Boolean = false,
     elevation: Dp = 6.dp,
+    opaqueBase: Color = Color.Transparent,
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = LocalSemanticColors.current.isDark
@@ -93,6 +95,7 @@ fun LiquidGlassSurface(
                 spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.10f)
             )
             .clip(shape)
+            .background(opaqueBase)
             .background(backgroundBrush)
             .border(width = 1.dp, brush = specularBorder, shape = shape),
         content = content

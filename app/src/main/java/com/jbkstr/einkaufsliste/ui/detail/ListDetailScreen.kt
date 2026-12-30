@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -77,8 +80,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -87,6 +93,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,6 +107,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -227,6 +235,8 @@ fun ListDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // The list scrolls behind this header: keep touches from reaching rows hidden there
+                    .pointerInput(Unit) {}
                     .statusBarsPadding()
             ) {
                 Row(
@@ -367,7 +377,7 @@ fun ListDetailScreen(
                     }
                 }
 
-                // Permanently visible price summary bar
+                // Permanently visible price summary bar, floating above the scrolling list
                 PriceSummaryBar(
                     summary = summary,
                     modifier = Modifier
@@ -419,13 +429,24 @@ fun ListDetailScreen(
                 )
             }
         } else {
+            val layoutDirection = LocalLayoutDirection.current
+            val headerHeight = innerPadding.calculateTopPadding()
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
+                    .fadeBehindHeader(
+                        listState = listState,
+                        headerHeight = headerHeight,
+                        color = MaterialTheme.colorScheme.background
+                    ),
                 contentPadding = PaddingValues(
-                    top = 8.dp,
+                    top = headerHeight + 8.dp,
                     bottom = 112.dp
                 )
             ) {
@@ -496,7 +517,8 @@ fun ListDetailScreen(
                                         val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.id }
                                         if (itemInfo != null) {
                                             val draggedCenter = itemInfo.offset + itemInfo.size / 2f + draggedOffsetY
-                                            val viewportHeight = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+                                            // Item offsets start below the floating header, so measure from there
+                                            val viewportHeight = layoutInfo.viewportEndOffset
                                             val edgeThreshold = viewportHeight * 0.14f
                                             when {
                                                 draggedCenter > viewportHeight - edgeThreshold -> {
@@ -726,6 +748,44 @@ fun ListDetailScreen(
     }
 }
 
+/**
+ * Lets rows dissolve softly into the background [color] while they scroll behind the floating header.
+ *
+ * The fade starts just below the price summary bar and is complete behind its lower half, so nothing
+ * shows up around the title. It eases in with the first bit of scrolling: at rest the top row is untouched.
+ */
+private fun Modifier.fadeBehindHeader(
+    listState: LazyListState,
+    headerHeight: Dp,
+    color: Color
+): Modifier = drawWithCache {
+    val fadeStart = (headerHeight + 32.dp).toPx()
+    val fadeEnd = (headerHeight - 24.dp).toPx().coerceAtLeast(0f)
+    val easeInDistance = 32.dp.toPx()
+    val steps = 8
+    val fade = Brush.verticalGradient(
+        colorStops = Array(steps + 1) { step ->
+            val t = step / steps.toFloat()
+            // Smoothstep: no visible edge where the fade begins or ends
+            t to color.copy(alpha = 1f - t * t * (3f - 2f * t))
+        },
+        startY = fadeEnd,
+        endY = fadeStart
+    )
+    onDrawWithContent {
+        drawContent()
+        // Read while drawing, so scrolling only redraws and never recomposes
+        val strength = if (listState.firstVisibleItemIndex > 0) {
+            1f
+        } else {
+            (listState.firstVisibleItemScrollOffset / easeInDistance).coerceAtMost(1f)
+        }
+        if (strength > 0f) {
+            drawRect(brush = fade, size = Size(size.width, fadeStart), alpha = strength)
+        }
+    }
+}
+
 @Composable
 private fun PriceSummaryBar(
     summary: PriceSummary,
@@ -736,7 +796,9 @@ private fun PriceSummaryBar(
         modifier = modifier,
         shape = AppShapes.Card,
         tinted = true,
-        elevation = 6.dp
+        elevation = 10.dp,
+        // Keeps rows scrolling behind the bar from showing through the prices
+        opaqueBase = MaterialTheme.colorScheme.background
     ) {
         Row(
             modifier = Modifier
