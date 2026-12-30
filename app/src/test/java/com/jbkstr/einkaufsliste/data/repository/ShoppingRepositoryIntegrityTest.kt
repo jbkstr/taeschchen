@@ -365,4 +365,72 @@ class ShoppingRepositoryIntegrityTest {
         assertTrue(repository.observeSavedListsWithItems().first().isEmpty())
         assertNull(repository.createShoppingListFromSaved(savedId))
     }
+
+    @Test
+    fun reorderingInOlderListKeepsOrderLearnedLaterInAnotherList() = runBlocking {
+        val older = repository.createList("Ältere Liste")
+        listOf("Bananen", "Hafermilch", "Spülmittel", "Zucker").forEach {
+            repository.addOrIncrementItemInList(older, it)
+        }
+        reorder(older, listOf("Bananen", "Hafermilch", "Spülmittel", "Zucker"), moved = "Zucker")
+
+        // A newer list teaches the app that Spülmittel comes first
+        val newer = repository.createList("Neuere Liste")
+        listOf("Bananen", "Hafermilch", "Spülmittel").forEach {
+            repository.addOrIncrementItemInList(newer, it)
+        }
+        reorder(newer, listOf("Spülmittel", "Bananen", "Hafermilch"), moved = "Spülmittel")
+
+        // Moving only Zucker in the older list must not bring back the old Spülmittel position
+        val droppedOrder = listOf("Bananen", "Zucker", "Hafermilch", "Spülmittel")
+        reorder(older, droppedOrder, moved = "Zucker")
+
+        assertEquals(droppedOrder, repository.observeItemsForList(older).first().map { it.name })
+        assertEquals(
+            listOf("Spülmittel", "Bananen", "Zucker", "Hafermilch"),
+            learnedOrder("Zucker", "Hafermilch", "Spülmittel", "Bananen")
+        )
+    }
+
+    @Test
+    fun movingItemBetweenOutdatedNeighborsLearnsPositionRightAfterTheUpperOne() = runBlocking {
+        val older = repository.createList("Ältere Liste")
+        listOf("Bananen", "Hafermilch", "Spülmittel", "Zucker").forEach {
+            repository.addOrIncrementItemInList(older, it)
+        }
+        reorder(older, listOf("Bananen", "Hafermilch", "Spülmittel", "Zucker"), moved = "Zucker")
+
+        val newer = repository.createList("Neuere Liste")
+        listOf("Bananen", "Hafermilch", "Spülmittel").forEach {
+            repository.addOrIncrementItemInList(newer, it)
+        }
+        reorder(newer, listOf("Spülmittel", "Bananen", "Hafermilch"), moved = "Spülmittel")
+
+        // Hafermilch and Spülmittel have swapped globally, so Zucker cannot sit between them there
+        val droppedOrder = listOf("Bananen", "Hafermilch", "Zucker", "Spülmittel")
+        reorder(older, droppedOrder, moved = "Zucker")
+
+        assertEquals(droppedOrder, repository.observeItemsForList(older).first().map { it.name })
+        assertEquals(
+            listOf("Spülmittel", "Bananen", "Hafermilch", "Zucker"),
+            learnedOrder("Zucker", "Hafermilch", "Spülmittel", "Bananen")
+        )
+    }
+
+    /** Drops [moved] so that the unchecked items of the list end up in the given order. */
+    private suspend fun reorder(listId: Long, names: List<String>, moved: String) {
+        val byName = repository.observeItemsForList(listId).first().associateBy { it.name }
+        repository.persistReorderedUncheckedItems(
+            listId,
+            names.map { byName.getValue(it) },
+            movedIndex = names.indexOf(moved)
+        )
+    }
+
+    /** Returns the order in which a brand-new list shows the given items. */
+    private suspend fun learnedOrder(vararg names: String): List<String> {
+        val listId = repository.createList("Kontrolle")
+        names.forEach { repository.addOrIncrementItemInList(listId, it) }
+        return repository.observeItemsForList(listId).first().map { it.name }
+    }
 }

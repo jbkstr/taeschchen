@@ -61,6 +61,7 @@ This document defines the binding rules, architectural decisions, and quality ch
 - **Self-learning supermarket order** (`PositionLearner.kt`, `ShoppingRepository.kt`):
   - Unchecked items can be reordered via long-press drag & drop (`SwipeToDismissBox` is locked while dragging).
   - On drop, the item immediately learns its global relative position (`preferredPosition` in `catalog_items`).
+  - A drop only learns the dragged item and items without a learned position. Positions stored in a list may be outdated and MUST never overwrite newer ones in `catalog_items`.
   - Items **without** a learned position always land at the very bottom of the unchecked items (`ORDER BY isChecked ASC, hasPreferredPosition DESC, sortOrder ASC, createdAt ASC`).
 - **Purchase frequency**:
   - The **Häufig** tab sorts primarily by real purchases (`purchaseCount DESC`), tracked in the background whenever an item is checked off into the cart.
