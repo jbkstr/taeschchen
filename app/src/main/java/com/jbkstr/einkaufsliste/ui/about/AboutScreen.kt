@@ -119,7 +119,7 @@ fun AboutScreen(
     val versionName = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "0.8.5"
+        }.getOrNull() ?: "0.8.7"
     }
     var showLicensesSheet by remember { mutableStateOf(false) }
 

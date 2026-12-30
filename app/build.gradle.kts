@@ -13,8 +13,8 @@ android {
         applicationId = "com.jbkstr.einkaufsliste"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.8.5"
+        versionCode = 16
+        versionName = "0.8.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
