@@ -143,8 +143,8 @@ class ShoppingRepository(private val dao: ShoppingDao) {
     }
 
     /**
-     * Persists a drag-and-drop reorder of unchecked items and learns their new global
-     * positions for future lists.
+     * Persists a drag-and-drop reorder of unchecked items and learns the new global position
+     * of the dragged item for future lists. Positions learned in other lists stay untouched.
      */
     suspend fun persistReorderedUncheckedItems(
         listId: Long,
@@ -156,6 +156,9 @@ class ShoppingRepository(private val dao: ShoppingDao) {
         val result = PositionLearner.computeAfterDrag(
             reorderedUnchecked = reorderedUnchecked,
             movedIndex = movedIndex,
+            catalogPositions = dao.getAllCatalogItemsWithPosition()
+                .mapNotNull { item -> item.preferredPosition?.let { item.normalizedName to it } }
+                .toMap(),
             normalizeName = ::normalizeName
         )
 
