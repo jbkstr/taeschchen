@@ -46,6 +46,7 @@ This document defines the binding rules, architectural decisions, and quality ch
   - The Add Items screen has only the **Häufig** and **Aktuell** tabs (no local-storage hint texts), with a `−` / `+` stepper per item (**0.1 kg steps** for weight-based items).
   - Swipe gestures in the shopping list (*In cart* / *Delete*) always show a short **Undo** snackbar.
   - Checked items are visually dimmed/struck through and automatically sorted to the bottom of the **same** list.
+  - Checking or unchecking items never moves the scroll position; only the affected rows change place (`KeepScrollPositionOnCheck` in `ListDetailScreen.kt`).
 
 ---
 
