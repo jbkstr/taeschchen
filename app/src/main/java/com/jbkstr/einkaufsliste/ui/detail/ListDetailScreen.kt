@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -60,7 +61,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -71,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -135,6 +137,7 @@ import com.jbkstr.einkaufsliste.ui.theme.TaeschchenUnitModeToggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -884,6 +887,9 @@ private fun PriceSummaryColumn(
     }
 }
 
+/** Share of the row width a swipe must cover before it triggers its action, no matter how fast it is. */
+private const val SwipeTriggerFraction = 0.4f
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeableShoppingItemRow(
@@ -912,13 +918,19 @@ private fun SwipeableShoppingItemRow(
     // Deliberately not rememberSwipeToDismissBoxState(): it is saveable, and LazyColumn restores saved
     // state per item key. An item brought back by undo keeps its id, so its row would come back dismissed.
     val density = LocalDensity.current
-    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    var rowWidth by remember { mutableIntStateOf(0) }
     val dismissState = remember {
-        SwipeToDismissBoxState(
+        lateinit var state: SwipeToDismissBoxState
+        // Material 3 also accepts any quick flick, however short. Its velocity threshold is fixed, so
+        // swipes that have not covered the full trigger distance are turned down here.
+        fun swipedFarEnough() = abs(state.requireOffset()) >= rowWidth * SwipeTriggerFraction
+        state = SwipeToDismissBoxState(
             initialValue = SwipeToDismissBoxValue.Settled,
             density = density,
             confirmValueChange = { value ->
-                when (value) {
+                if (value != SwipeToDismissBoxValue.Settled && !swipedFarEnough()) {
+                    false
+                } else when (value) {
                     SwipeToDismissBoxValue.StartToEnd -> {
                         runSwipeActionOnce { currentOnToggleCheckedBySwipe() }
                         false
@@ -930,21 +942,24 @@ private fun SwipeableShoppingItemRow(
                     SwipeToDismissBoxValue.Settled -> false
                 }
             },
-            positionalThreshold = positionalThreshold
+            positionalThreshold = { totalDistance -> totalDistance * SwipeTriggerFraction }
         )
+        state
     }
 
     SwipeToDismissBox(
         state = dismissState,
         enableDismissFromStartToEnd = swipeEnabled,
         enableDismissFromEndToStart = swipeEnabled,
-        modifier = modifier.pointerInput(Unit) {
-            awaitEachGesture {
-                // Initial pass: only observes the start of a new gesture, never consumes it
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                swipeActionDone = false
-            }
-        },
+        modifier = modifier
+            .onSizeChanged { rowWidth = it.width }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    // Initial pass: only observes the start of a new gesture, never consumes it
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    swipeActionDone = false
+                }
+            },
         backgroundContent = {
             val direction = dismissState.dismissDirection
             val bgColor by animateColorAsState(
@@ -1009,16 +1024,25 @@ private fun SwipeableShoppingItemRow(
         ShoppingItemRowContent(
             item = item,
             isDragging = isDragging,
+            swipeOffset = {
+                // requireOffset() throws before the first layout
+                if (dismissState.dismissDirection == SwipeToDismissBoxValue.Settled) 0f
+                else dismissState.requireOffset()
+            },
             onToggleChecked = onToggleCheckedByTap,
             onClick = onClick
         )
     }
 }
 
+/** Swipe distance over which the corners of a row reach their full radius. */
+private val SwipeRoundingDistance = 24.dp
+
 @Composable
 private fun ShoppingItemRowContent(
     item: ShoppingItemEntity,
     isDragging: Boolean,
+    swipeOffset: () -> Float,
     onToggleChecked: () -> Unit,
     onClick: () -> Unit
 ) {
@@ -1028,7 +1052,8 @@ private fun ShoppingItemRowContent(
     val rowBg by animateColorAsState(
         targetValue = when {
             isDragging -> MaterialTheme.colorScheme.surfaceContainerHigh
-            item.isChecked -> semantic.checkedRowTint
+            // Opaque, so the swipe color behind the row only shows up next to it, never through it
+            item.isChecked -> semantic.checkedRowTint.compositeOver(MaterialTheme.colorScheme.background)
             else -> MaterialTheme.colorScheme.background
         },
         label = "rowBg"
@@ -1038,6 +1063,16 @@ private fun ShoppingItemRowContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                // The corners round off with the first bit of swiping and flatten again on the way back.
+                // Read while drawing, so swiping never recomposes the row.
+                val swiped = (abs(swipeOffset()) / SwipeRoundingDistance.toPx()).coerceAtMost(1f)
+                clip = swiped > 0f
+                if (clip) {
+                    val radius = AppShapes.Control.topStart.toPx(size, this) * swiped
+                    shape = AppShapes.Control.copy(all = CornerSize(radius))
+                }
+            }
             .then(
                 if (isDragging) {
                     Modifier

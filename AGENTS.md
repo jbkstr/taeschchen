@@ -45,6 +45,8 @@ This document defines the binding rules, architectural decisions, and quality ch
   - The Add Items screen shares the header of the list detail screen (same back arrow position, title “Hinzufügen”); its search card (“Suchen”) matches the price summary card in style, size, and position.
   - The Add Items screen has only the **Häufig** and **Aktuell** tabs (no local-storage hint texts), with a `−` / `+` stepper per item (**0.1 kg steps** for weight-based items).
   - Swipe gestures in the shopping list (*In cart* / *Delete*) always show a short **Undo** snackbar.
+  - A swipe only triggers after covering `40 %` of the row width (`SwipeTriggerFraction`); quick short flicks spring back without effect.
+  - While swiped, only the moving row is rounded (`AppShapes.Control`, eased in over the first `24.dp`) and stays opaque; the action color behind it remains a plain full-width bar without rounding or gaps.
   - Checked items are visually dimmed/struck through and automatically sorted to the bottom of the **same** list.
   - Checking or unchecking items never moves the scroll position; only the affected rows change place (`KeepScrollPositionOnCheck` in `ListDetailScreen.kt`).
 

@@ -3,6 +3,7 @@ package com.jbkstr.einkaufsliste.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.room.Room
@@ -339,6 +341,35 @@ class LayoutIntegrityTest {
     @Test
     fun draggingRowToTheRightEdgeCountsOnePurchase() {
         assertSwipesIntoCartAndBackCountOnce(dragDistance = 2000f)
+    }
+
+    @Test
+    fun shortSwipesTriggerNothingEvenWhenFast() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            id
+        }
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
+                ListDetailScreen(listId = listId, repository = repository, onBack = {})
+            }
+        }
+        composeRule.waitForIdle()
+        val restingBounds = composeRule.onNodeWithText("Bananen").getUnclippedBoundsInRoot()
+
+        // About a third of the row width (1233 px), as a quick flick and as a slow drag
+        listOf(60L, 1500L).forEach { duration ->
+            listOf(400f, -400f).forEach { distance ->
+                composeRule.onNodeWithText("Bananen").performTouchInput {
+                    swipe(start = center, end = center + Offset(distance, 0f), durationMillis = duration)
+                }
+                composeRule.waitForIdle()
+                val items = runBlocking { repository.observeItemsForList(listId).first() }
+                assertEquals("$distance px in $duration ms: checked", listOf(false), items.map { it.isChecked })
+                assertEquals(restingBounds, composeRule.onNodeWithText("Bananen").getUnclippedBoundsInRoot())
+            }
+        }
     }
 
     /** Swipes "Bananen" into the cart, undoes it, swipes it in again and back out, checking the count each time. */
