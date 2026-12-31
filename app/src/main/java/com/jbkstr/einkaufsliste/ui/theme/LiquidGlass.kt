@@ -1,5 +1,7 @@
 package com.jbkstr.einkaufsliste.ui.theme
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,12 +9,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +29,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -102,14 +116,35 @@ fun LiquidGlassSurface(
     )
 }
 
+/** Every action the floating button offers. All of them share one button of exactly the same size. */
+enum class FabAction(val label: String, val icon: ImageVector) {
+    NewList("Neue Liste", Icons.Rounded.Add),
+    AddItems("Hinzufügen", Icons.Rounded.Add),
+    Done("Fertig", Icons.Rounded.Check)
+}
+
+private val FabIconSize = 22.dp
+private val FabVerticalPadding = 16.dp
+
+/** Height of [LiquidGlassFab]; grows with the system font size. */
+@Composable
+fun liquidGlassFabHeight(): Dp {
+    val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }
+    return maxOf(FabIconSize, lineHeight) + FabVerticalPadding * 2
+}
+
 /**
  * Liquid Glass floating action button using warm terracotta (secondary accent).
+ *
+ * The labels of all actions are laid out on top of each other, so the button is always as wide as the
+ * longest one and keeps its size while the visible label fades from one [action] to the next.
  */
 @Composable
 fun LiquidGlassFab(
+    action: FabAction,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit
+    enabled: Boolean = true
 ) {
     val isDark = LocalSemanticColors.current.isDark
     val colors = MaterialTheme.colorScheme
@@ -136,8 +171,9 @@ fun LiquidGlassFab(
         )
     )
 
-    Row(
+    Box(
         modifier = modifier
+            .height(liquidGlassFabHeight())
             .shadow(
                 elevation = 10.dp,
                 shape = shape,
@@ -147,13 +183,42 @@ fun LiquidGlassFab(
             .clip(shape)
             .background(fillBrush)
             .border(1.1.dp, rimBrush, shape)
-            .clickable(onClick = onClick)
-            .padding(start = 18.dp, end = 22.dp, top = 16.dp, bottom = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(start = 18.dp, end = 22.dp),
+        contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.onSecondary) {
-            content()
+            FabAction.entries.forEach { entry ->
+                FabLabel(action = entry, visible = entry == action)
+            }
         }
+    }
+}
+
+@Composable
+private fun FabLabel(action: FabAction, visible: Boolean) {
+    // The old label is gone before the new one appears, so the two never overlap
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = if (visible) tween(200, delayMillis = 140) else tween(140),
+        label = "fabLabel"
+    )
+    Row(
+        modifier = Modifier
+            .graphicsLayer { this.alpha = alpha }
+            .then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = action.icon,
+            contentDescription = null,
+            modifier = Modifier.size(FabIconSize)
+        )
+        Text(
+            text = action.label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1
+        )
     }
 }

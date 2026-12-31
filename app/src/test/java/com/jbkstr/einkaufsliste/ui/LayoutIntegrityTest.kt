@@ -104,6 +104,8 @@ class LayoutIntegrityTest {
             EinkaufslisteTheme(themeMode = ThemeMode.DARK) {
                 ListsOverviewScreen(
                     repository = repository,
+                    showCreateDialog = false,
+                    onDismissCreateDialog = {},
                     onOpenList = {},
                     onOpenSettings = {},
                     onOpenAbout = {}
@@ -115,7 +117,6 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Listen").assertIsDisplayed()
         composeRule.onNodeWithText("Wocheneinkauf").assertIsDisplayed()
         composeRule.onNodeWithText("1/2").assertIsDisplayed()
-        composeRule.onNodeWithText("Neue Liste").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Über Täschchen").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Einstellungen").assertIsDisplayed()
 
@@ -151,8 +152,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
@@ -206,8 +206,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
@@ -238,8 +237,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
@@ -301,8 +299,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
@@ -357,8 +354,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
@@ -405,8 +401,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
@@ -462,7 +457,6 @@ class LayoutIntegrityTest {
         composeRule.onNodeWithText("Häufig").assertIsDisplayed()
         composeRule.onNodeWithText("Aktuell").assertIsDisplayed()
         composeRule.onNodeWithText("Katalog").assertDoesNotExist()
-        composeRule.onNodeWithText("Fertig").assertIsDisplayed()
 
         // Stepper visible for active item on list
         composeRule.onNodeWithText("Gurke").assertIsDisplayed()
@@ -508,8 +502,7 @@ class LayoutIntegrityTest {
                     ListDetailScreen(
                         listId = listId,
                         repository = repository,
-                        onBack = {},
-                        onOpenAddItems = {}
+                        onBack = {}
                     )
                 }
             }
@@ -692,8 +685,7 @@ class LayoutIntegrityTest {
                 ListDetailScreen(
                     listId = listId,
                     repository = repository,
-                    onBack = {},
-                    onOpenAddItems = {}
+                    onBack = {}
                 )
             }
         }
