@@ -3,6 +3,7 @@ package com.jbkstr.einkaufsliste.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
@@ -387,6 +389,59 @@ class LayoutIntegrityTest {
 
         swipeRow()
         assertState("out of cart", checked = false, purchases = 0)
+    }
+
+    @Test
+    fun swipeActionTileFillsOnlyTheUncoveredSpaceNextToTheRow() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            repository.addOrIncrementItemInList(id, "Bananen", unitPrice = 1.99)
+            id
+        }
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                ListDetailScreen(listId = listId, repository = repository, onBack = {})
+            }
+        }
+        composeRule.waitForIdle()
+
+        val gap = 8f
+        val screenWidth = composeRule.onRoot().getUnclippedBoundsInRoot().right.value
+        fun nameLeft() = composeRule.onNodeWithText("Bananen", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().left.value
+        val restingLeft = nameLeft()
+        composeRule.onNodeWithTag("swipe_action_tile").assertDoesNotExist()
+
+        listOf(400f to "In den Wagen", -400f to "Löschen").forEach { (distance, label) ->
+            composeRule.onNodeWithText("Bananen").performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(distance / 10, 0f)) }
+            }
+            composeRule.waitForIdle()
+
+            val offset = nameLeft() - restingLeft
+            val tile = composeRule.onNodeWithTag("swipe_action_tile", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+            composeRule.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+            if (distance > 0) {
+                assertEquals("$label: gap to the screen edge", gap, tile.left.value, 1f)
+                assertEquals("$label: gap to the row", offset - gap, tile.right.value, 1f)
+            } else {
+                assertEquals("$label: gap to the screen edge", screenWidth - gap, tile.right.value, 1f)
+                assertEquals("$label: gap to the row", screenWidth + offset + gap, tile.left.value, 1f)
+            }
+
+            // Moving back before letting go triggers nothing and leaves no trace of the tile
+            composeRule.onNodeWithText("Bananen").performTouchInput {
+                repeat(10) { moveBy(Offset(-distance / 10, 0f)) }
+                advanceEventTime(500)
+                up()
+            }
+            composeRule.waitForIdle()
+            assertEquals(restingLeft, nameLeft(), 0.5f)
+            composeRule.onNodeWithTag("swipe_action_tile").assertDoesNotExist()
+        }
+        composeRule.onNodeWithContentDescription("Bananen in den Einkaufswagen", useUnmergedTree = true).assertExists()
     }
 
     @Test

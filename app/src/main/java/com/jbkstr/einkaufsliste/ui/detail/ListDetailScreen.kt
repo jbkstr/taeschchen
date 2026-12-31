@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -80,6 +81,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -87,9 +89,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -108,6 +112,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -135,6 +141,8 @@ import com.jbkstr.einkaufsliste.ui.theme.TaeschchenUnitModeToggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -884,6 +892,12 @@ private fun PriceSummaryColumn(
     }
 }
 
+/** Space between a swiped row, its action tile, and the screen edge. */
+private val SwipeTileGap = 8.dp
+
+/** Swipe distance over which a row turns into a rounded, lifted tile. */
+private val SwipeLiftDistance = 24.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeableShoppingItemRow(
@@ -946,72 +960,106 @@ private fun SwipeableShoppingItemRow(
             }
         },
         backgroundContent = {
-            val direction = dismissState.dismissDirection
-            val bgColor by animateColorAsState(
-                targetValue = when (direction) {
-                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
-                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
-                    SwipeToDismissBoxValue.Settled -> Color.Transparent
-                },
-                label = "swipeBg"
+            SwipeActionTile(
+                direction = dismissState.dismissDirection,
+                isChecked = item.isChecked,
+                swipeOffset = { dismissState.currentOffset() }
             )
-            val alignment = when (direction) {
-                SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
-                else -> Alignment.CenterStart
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(bgColor)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = alignment
-            ) {
-                when (direction) {
-                    SwipeToDismissBoxValue.StartToEnd -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ShoppingCart,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = if (item.isChecked) "Aus Wagen" else "In den Wagen",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                    SwipeToDismissBoxValue.EndToStart -> {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Löschen",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
-                    SwipeToDismissBoxValue.Settled -> Unit
-                }
-            }
         }
     ) {
         ShoppingItemRowContent(
             item = item,
             isDragging = isDragging,
+            swipeOffset = { dismissState.currentOffset() },
             onToggleChecked = onToggleCheckedByTap,
             onClick = onClick
         )
+    }
+}
+
+/** Current swipe distance in px, `0` at rest (`requireOffset()` throws before the first layout). */
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SwipeToDismissBoxState.currentOffset(): Float =
+    if (dismissDirection == SwipeToDismissBoxValue.Settled) 0f else requireOffset()
+
+/**
+ * Rounded action tile that grows out of the screen edge while a row is swiped aside.
+ *
+ * It only fills the space the row has already uncovered, minus [SwipeTileGap] on both sides, so the tile and
+ * the row sit next to each other as two separate rounded shapes. [swipeOffset] is read during layout only.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeActionTile(
+    direction: SwipeToDismissBoxValue,
+    isChecked: Boolean,
+    swipeOffset: () -> Float
+) {
+    if (direction == SwipeToDismissBoxValue.Settled) return
+
+    val isDelete = direction == SwipeToDismissBoxValue.EndToStart
+    val containerColor =
+        if (isDelete) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer
+    val contentColor =
+        if (isDelete) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = if (isDelete) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = SwipeTileGap)
+                .layout { measurable, constraints ->
+                    val width = (abs(swipeOffset()) - 2 * SwipeTileGap.toPx())
+                        .roundToInt()
+                        .coerceIn(0, constraints.maxWidth)
+                    val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+                    layout(width, constraints.maxHeight) { placeable.place(0, 0) }
+                }
+                .testTag("swipe_action_tile")
+                .clip(AppShapes.Control)
+                .background(containerColor),
+            contentAlignment = if (isDelete) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Row(
+                modifier = Modifier
+                    // Keeps icon and label at full size; the growing tile uncovers them
+                    .wrapContentWidth(
+                        align = if (isDelete) Alignment.End else Alignment.Start,
+                        unbounded = true
+                    )
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!isDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.ShoppingCart,
+                        contentDescription = null,
+                        tint = contentColor
+                    )
+                }
+                Text(
+                    text = when {
+                        isDelete -> "Löschen"
+                        isChecked -> "Aus Wagen"
+                        else -> "In den Wagen"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentColor,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (isDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = contentColor
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1019,6 +1067,7 @@ private fun SwipeableShoppingItemRow(
 private fun ShoppingItemRowContent(
     item: ShoppingItemEntity,
     isDragging: Boolean,
+    swipeOffset: () -> Float,
     onToggleChecked: () -> Unit,
     onClick: () -> Unit
 ) {
@@ -1033,11 +1082,20 @@ private fun ShoppingItemRowContent(
         },
         label = "rowBg"
     )
+    val liftedBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val textColor = if (item.isChecked) semantic.checkedText else MaterialTheme.colorScheme.onBackground
+
+    // 0 at rest, 1 once the row is swiped aside: eases the row into the same rounded, lifted tile as while
+    // dragging. Only read while drawing, so swiping never recomposes the row.
+    fun Density.swipeLift(): Float = (abs(swipeOffset()) / SwipeLiftDistance.toPx()).coerceAtMost(1f)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                shape = AppShapes.Control
+                clip = swipeOffset() != 0f
+            }
             .then(
                 if (isDragging) {
                     Modifier
@@ -1051,7 +1109,7 @@ private fun ShoppingItemRowContent(
                     Modifier
                 }
             )
-            .background(rowBg)
+            .drawBehind { drawRect(lerp(rowBg, liftedBg, swipeLift())) }
             .clickable(enabled = !isDragging, onClick = onClick)
     ) {
         Row(
@@ -1163,6 +1221,7 @@ private fun ShoppingItemRowContent(
 
         if (!isDragging) {
             HorizontalDivider(
+                modifier = Modifier.graphicsLayer { alpha = 1f - swipeLift() },
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                 thickness = 0.6.dp
             )
