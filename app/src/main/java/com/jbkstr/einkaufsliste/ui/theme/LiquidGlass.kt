@@ -1,5 +1,6 @@
 package com.jbkstr.einkaufsliste.ui.theme
 
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -188,37 +189,48 @@ fun LiquidGlassFab(
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.onSecondary) {
-            FabAction.entries.forEach { entry ->
-                FabLabel(action = entry, visible = entry == action)
+            // Actions with the same icon share it, so it stands still while only the text next to it changes
+            FabAction.entries.groupBy { it.icon }.forEach { (icon, actions) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(FabIconSize)
+                            .softlyVisible(action in actions)
+                    )
+                    Box {
+                        actions.forEach { entry ->
+                            Text(
+                                text = entry.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .softlyVisible(entry == action)
+                                    .then(if (entry == action) Modifier else Modifier.clearAndSetSemantics {})
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/** Fades in or out as slowly as the screens behind the button; both directions overlap, so it never looks empty. */
 @Composable
-private fun FabLabel(action: FabAction, visible: Boolean) {
-    // The old label is gone before the new one appears, so the two never overlap
+private fun Modifier.softlyVisible(visible: Boolean): Modifier {
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (visible) tween(200, delayMillis = 140) else tween(140),
+        animationSpec = if (visible) {
+            tween(durationMillis = 420, delayMillis = 80, easing = EaseInOut)
+        } else {
+            tween(durationMillis = 320, easing = EaseInOut)
+        },
         label = "fabLabel"
     )
-    Row(
-        modifier = Modifier
-            .graphicsLayer { this.alpha = alpha }
-            .then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = null,
-            modifier = Modifier.size(FabIconSize)
-        )
-        Text(
-            text = action.label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1
-        )
-    }
+    return graphicsLayer { this.alpha = alpha }
 }
