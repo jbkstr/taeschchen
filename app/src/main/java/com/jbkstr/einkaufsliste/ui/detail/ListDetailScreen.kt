@@ -68,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -412,6 +413,10 @@ fun ListDetailScreen(
                 )
             }
         } else {
+            KeepScrollPositionOnCheck(
+                listState = listState,
+                rows = remember(displayedUnchecked, checkedItems) { displayedUnchecked + checkedItems }
+            )
             val layoutDirection = LocalLayoutDirection.current
             val headerHeight = innerPadding.calculateTopPadding()
             LazyColumn(
@@ -728,6 +733,30 @@ fun ListDetailScreen(
                 }
             }
         )
+    }
+}
+
+/**
+ * Keeps the list where it is when rows are checked or unchecked, so only the affected rows move.
+ *
+ * LazyColumn follows the first visible row by its key. Without this, checking off that row would scroll the
+ * whole list down to its new place among the checked items.
+ */
+@Composable
+private fun KeepScrollPositionOnCheck(listState: LazyListState, rows: List<ShoppingItemEntity>) {
+    val previousRows = remember { mutableListOf<ShoppingItemEntity>() }
+    // Runs after the new rows are composed but before they are measured, so the list never visibly jumps
+    SideEffect {
+        if (previousRows != rows) {
+            val wasChecked = previousRows.associate { it.id to it.isChecked }
+            val index = listState.firstVisibleItemIndex
+            val firstVisibleRowChanges = previousRows.getOrNull(index)?.id != rows.getOrNull(index)?.id
+            if (firstVisibleRowChanges && rows.any { wasChecked[it.id] == !it.isChecked }) {
+                listState.requestScrollToItem(index, listState.firstVisibleItemScrollOffset)
+            }
+            previousRows.clear()
+            previousRows.addAll(rows)
+        }
     }
 }
 

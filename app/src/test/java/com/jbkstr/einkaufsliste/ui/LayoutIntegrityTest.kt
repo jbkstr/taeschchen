@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -723,5 +724,55 @@ class LayoutIntegrityTest {
             "Checkbox ($checkboxCenterY) and price ($priceCenterY) must share the same vertical center",
             abs(checkboxCenterY - priceCenterY) <= 1f
         )
+    }
+
+    @Test
+    fun checkingItemsKeepsScrollPosition() {
+        val listId = runBlocking {
+            val id = repository.createList("Rewe")
+            (10..39).forEach { repository.addOrIncrementItemInList(id, "Artikel $it") }
+            id
+        }
+        composeRule.setContent {
+            EinkaufslisteTheme(themeMode = ThemeMode.LIGHT) {
+                ListDetailScreen(listId = listId, repository = repository, onBack = {})
+            }
+        }
+        composeRule.waitForIdle()
+
+        fun top(name: String) =
+            composeRule.onNodeWithText(name, useUnmergedTree = true).getUnclippedBoundsInRoot().top.value
+        fun tapCheckbox(name: String) = composeRule
+            .onNodeWithContentDescription("$name in den Einkaufswagen", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        // At the very top: the next row takes the place of the checked one
+        val firstTop = top("Artikel 10")
+        tapCheckbox("Artikel 10")
+        composeRule.waitForIdle()
+        assertEquals(firstTop, top("Artikel 11"), 1f)
+
+        // Undo by swipe on the first row: the row returns to its old place instead of hiding above the list
+        composeRule.onNodeWithText("Artikel 11").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        assertEquals(firstTop, top("Artikel 12"), 1f)
+        composeRule.onNodeWithText("Rückgängig").performClick()
+        composeRule.waitForIdle()
+        assertEquals(firstTop, top("Artikel 11"), 1f)
+
+        // Scrolled into the middle: checking the topmost row must not move the rest of the list either
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(8)
+        composeRule.waitForIdle()
+        val scrolledTop = top("Artikel 19")
+        val belowTop = top("Artikel 20")
+        tapCheckbox("Artikel 19")
+        composeRule.waitForIdle()
+        assertEquals(scrolledTop, top("Artikel 20"), 1f)
+
+        // Checking a row further down leaves the rows above it untouched
+        tapCheckbox("Artikel 22")
+        composeRule.waitForIdle()
+        assertEquals(scrolledTop, top("Artikel 20"), 1f)
+        assertEquals(belowTop, top("Artikel 21"), 1f)
     }
 }
