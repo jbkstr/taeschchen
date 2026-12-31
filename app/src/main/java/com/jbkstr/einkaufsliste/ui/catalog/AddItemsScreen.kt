@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -85,7 +86,6 @@ import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppDimens
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
-import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
@@ -225,24 +225,6 @@ fun AddItemsScreen(
                     )
                 }
             }
-        },
-        floatingActionButton = {
-            LiquidGlassFab(
-                onClick = onDone,
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(end = 4.dp, bottom = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = "Fertig",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
         }
     ) { innerPadding ->
         HorizontalPager(
@@ -250,6 +232,9 @@ fun AddItemsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                // Keeps the last rows reachable above the keyboard and the button on top of it
+                .imePadding()
                 .testTag("add_items_pager")
         ) { page ->
             val pageCatalog = if (page == 0) frequentCatalog else recentCatalog

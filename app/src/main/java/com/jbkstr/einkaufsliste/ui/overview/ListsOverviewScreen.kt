@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -67,7 +65,6 @@ import com.jbkstr.einkaufsliste.data.local.ShoppingListSummary
 import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
-import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
 import kotlinx.coroutines.delay
@@ -78,6 +75,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun ListsOverviewScreen(
     repository: ShoppingRepository,
+    showCreateDialog: Boolean,
+    onDismissCreateDialog: () -> Unit,
     onOpenList: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit
@@ -85,7 +84,6 @@ fun ListsOverviewScreen(
     val lists by repository.observeListSummaries().collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
 
-    var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<ShoppingListSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<ShoppingListSummary?>(null) }
 
@@ -137,24 +135,6 @@ fun ListsOverviewScreen(
                     }
                 }
             }
-        },
-        floatingActionButton = {
-            LiquidGlassFab(
-                onClick = { showCreateDialog = true },
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(end = 4.dp, bottom = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp)
-                )
-                Text(
-                    text = "Neue Liste",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
         }
     ) { innerPadding ->
         if (lists.isEmpty()) {
@@ -191,9 +171,9 @@ fun ListsOverviewScreen(
 
     if (showCreateDialog) {
         CreateListDialog(
-            onDismiss = { showCreateDialog = false },
+            onDismiss = onDismissCreateDialog,
             onCreate = { name ->
-                showCreateDialog = false
+                onDismissCreateDialog()
                 scope.launch {
                     val id = repository.createList(name)
                     onOpenList(id)

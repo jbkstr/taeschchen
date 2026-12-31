@@ -35,7 +35,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -119,9 +118,9 @@ import com.jbkstr.einkaufsliste.data.repository.ShoppingRepository
 import com.jbkstr.einkaufsliste.ui.theme.AppDimens
 import com.jbkstr.einkaufsliste.ui.theme.AppShapes
 import com.jbkstr.einkaufsliste.ui.theme.GeologicaFeatureSettings
-import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassFab
 import com.jbkstr.einkaufsliste.ui.theme.LiquidGlassSurface
 import com.jbkstr.einkaufsliste.ui.theme.LocalSemanticColors
+import com.jbkstr.einkaufsliste.ui.theme.PersistentFabSpace
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenDropdownMenu
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenFieldUnitSuffix
 import com.jbkstr.einkaufsliste.ui.theme.TaeschchenModalBottomSheet
@@ -141,8 +140,7 @@ import java.util.Locale
 fun ListDetailScreen(
     listId: Long,
     repository: ShoppingRepository,
-    onBack: () -> Unit,
-    onOpenAddItems: () -> Unit
+    onBack: () -> Unit
 ) {
     val list by repository.observeListById(listId).collectAsStateWithLifecycle(initialValue = null)
     val items by repository.observeItemsForList(listId).collectAsStateWithLifecycle(initialValue = emptyList())
@@ -388,24 +386,7 @@ fun ListDetailScreen(
                 )
             }
         },
-        floatingActionButton = {
-            LiquidGlassFab(
-                onClick = onOpenAddItems,
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(end = 4.dp, bottom = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp)
-                )
-                Text(
-                    text = "Hinzufügen",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
+        floatingActionButton = { PersistentFabSpace() }
     ) { innerPadding ->
         if (items.isEmpty()) {
             Column(

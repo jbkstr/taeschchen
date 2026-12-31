@@ -40,6 +40,7 @@ This document defines the binding rules, architectural decisions, and quality ch
   - Calm, slow, smooth screen transitions (~460–520 ms, `GentleEasing` in `MainActivity.kt`) without abrupt scaling.
   - Both `res/values/themes.xml` and `res/values-night/themes.xml` as well as `window.setBackgroundDrawable(...)` must set the matching background color so white edges never flash in dark mode.
 - **UX Details**:
+  - “Neue Liste”, “Hinzufügen”, and “Fertig” are one single floating button (`PersistentFab`, hosted above the `NavHost` in `MainActivity.kt`): always the same size and position, never moving with screen transitions; only its label cross-fades. Never add a separate FAB to a screen. Only on the Add Items screen it rises with the on-screen keyboard.
   - `+ Neue Liste`, rename dialogs, and `+ Hinzufügen` immediately focus the text input and open the keyboard.
   - The Add Items screen shares the header of the list detail screen (same back arrow position, title “Hinzufügen”); its search card (“Suchen”) matches the price summary card in style, size, and position.
   - The Add Items screen has only the **Häufig** and **Aktuell** tabs (no local-storage hint texts), with a `−` / `+` stepper per item (**0.1 kg steps** for weight-based items).
